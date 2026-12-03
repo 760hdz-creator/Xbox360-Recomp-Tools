@@ -68,6 +68,10 @@ When a port draws something wrong, you need to see what the game actually handed
 tools read a texture's settings and explain them in plain words. They turn raw graphics memory into a picture you
 can open, and list the drawing commands the game sent, step by step. No need to run the game for any of it.
 
+They also help with water, reflections, shadows and glow. Those effects draw a hidden picture first, copy it out,
+and then use the copy. The `chain` tool reads the port's log and shows each copy: what drew it, what used it, and
+where the chain breaks. It can also make a web page that puts each hidden picture next to that information.
+
 ### XMA test bench: checks the game's audio on its own ([xma](xma/))
 
 Xbox 360 games keep their sound in XMA, a compressed format the console decodes with a special chip. When a port's

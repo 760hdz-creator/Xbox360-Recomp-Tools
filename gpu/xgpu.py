@@ -5,22 +5,30 @@
     py -I xgpu.py texture DUMP --fetch D0 D1 D2 D3 D4 D5 [--dump-base ADDR] [--out texture.bmp]
     py -I xgpu.py untile DUMP --width W --height H --bpp N [--pitch P] --out linear.bin
     py -I xgpu.py pm4 DUMP [--little-endian] [--start DWORD] [--count N]
+    py -I xgpu.py chain LOG [--frame G] [--problems] [--draw N] [--html OUT.html [--images DIR]]
 
 fetch    decode a texture fetch constant (the six dwords at registers 0x4800 + slot * 6, as a port's logs print
          them): format, size, address, tiling, endian, swizzle, mips.
 texture  turn raw guest memory into a picture: DUMP holds memory starting at the texture's base address (or at
          --dump-base, then the texture is found inside it). Decodes k_8, k_8_8_8_8, DXT1, DXT2_3, DXT4_5.
 untile   reorder a tiled surface's elements into plain rows, for any format.
+chain    link render-to-texture steps in a per-draw trace log ([rtrace] lines): every resolve (EDRAM copied
+         out to a texture), the draws that filled it, the draws that read it, and what looks broken: a fetch the
+         port did not tie to the copy, wrong format or size, a copy nobody reads or that is overwritten first.
+         This is how water, reflections, shadows and post effects are built. --draw N follows one draw back
+         through the copies it reads. --html writes a page with each copy's picture (--images: a folder of
+         per-resolve pictures, e.g. Blacklist 360's SCDA_DUMP_RESOLVES output).
 pm4      list the command packets in a ring or indirect buffer dump: register writes (named for shader
          constants), draws, shader loads, indirect buffers. Guest memory is big-endian unless --little-endian.
 """
 import argparse
 import os
+import pathlib
 import struct
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from xgpu import xenos  # noqa: E402
+from xgpu import rtrace, xenos  # noqa: E402
 
 
 def hexint(s):
@@ -86,6 +94,33 @@ def cmd_pm4(a):
     print(f"{len(packets)} packets, {draws} draws")
 
 
+def cmd_chain(a):
+    with open(a.log, encoding="utf-8", errors="replace") as f:
+        frames = rtrace.parse(f)
+    if not frames:
+        raise ValueError("no [rtrace] present lines in the log (Blacklist 360: run with SCDA_TRACE_RESOLVE=<present>)")
+    frame = rtrace.pick(frames, a.frame)
+    if frame is None:
+        raise ValueError(f"guest frame {a.frame} is not in the log; it has " +
+                         ", ".join(str(f.guest) for f in frames[:20]) + (" ..." if len(frames) > 20 else ""))
+    i = frames.index(frame)
+    following = frames[i + 1] if i + 1 < len(frames) else None
+    if a.draw is not None:
+        print("\n".join(rtrace.trace_draw(frame, a.draw)))
+    else:
+        print("\n".join(rtrace.report(frame, a.problems, following)))
+    if a.html:
+        rel = ""
+        if a.images:
+            try:
+                rel = os.path.relpath(a.images, os.path.dirname(os.path.abspath(a.html))).replace("\\", "/") + "/"
+            except ValueError:   # another drive: link by absolute file URL
+                rel = pathlib.Path(os.path.abspath(a.images)).as_uri() + "/"
+        with open(a.html, "w", encoding="utf-8") as f:
+            f.write(rtrace.html(frame, following, a.images, rel))
+        print(f"wrote {a.html}")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sp = ap.add_subparsers(dest="cmd", required=True)
@@ -112,6 +147,14 @@ def main():
     p.add_argument("--start", type=int, default=0)
     p.add_argument("--count", type=int)
     p.set_defaults(fn=cmd_pm4)
+    p = sp.add_parser("chain")
+    p.add_argument("log")
+    p.add_argument("--frame", type=int, help="guest frame number (default: the first traced)")
+    p.add_argument("--problems", action="store_true", help="only resolves with something flagged")
+    p.add_argument("--draw", type=int, help="follow this draw back through the copies it reads")
+    p.add_argument("--html")
+    p.add_argument("--images", help="folder of per-resolve pictures for --html")
+    p.set_defaults(fn=cmd_chain)
     a = ap.parse_args()
     try:
         a.fn(a)
