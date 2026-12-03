@@ -101,17 +101,20 @@ Entries below that are this pattern: [MmQueryStatistics](#mmquerystatistics-stub
   runtime's mapping. For the XMA case Xenia returns the source guest address it was given.
 - **Check:** the returned view and the context's normal address must show the same bytes.
 
-### Engine allocator never reuses freed load buffers (open)
+### NtQueryVirtualMemory stub makes dlmalloc keep every freed large block
 
 - **Game:** SCB
-- **Symptom:** the engine allocator takes 514 MB from the system while the game never holds more than
-  ~136 MB at once.
-- **Cause (so far):** the package loader allocated 267 MB in total but never held more than 2.7 MB at a
-  time. Each buffer is freed before the next, yet the allocator takes new pages every time.
-  Not yet known why: queued frees never processed, an allocator rule our layout breaks, or freed pages
-  never merged.
-- **How it was found:** an allocation tracker on the engine's malloc/free/realloc, reporting live, peak and
-  total bytes per caller chain. Worth building early in any port.
+- **Symptom:** the engine allocator takes 514 MB (up to 1.2 GB) from the system while the game never holds
+  more than ~136 MB at once; levels run out of memory.
+- **Cause:** the engine allocator is dlmalloc. Freeing a large (mmapped) block calls munmap, which first
+  asks the page provider (XAPI VirtualQuery, which calls NtQueryVirtualMemory) about the region. A failing
+  NtQueryVirtualMemory stub makes munmap return -1, so the block is kept and its pages are never released.
+- **Fix:** implement NtQueryVirtualMemory from the runtime's own region table (base, allocation base,
+  size, state, protection, type). Measured: peak guest memory 1.2 GB to under 400 MB; new game to
+  mission 1 under a hard 512 MB cap.
+- **How it was found:** an allocation tracker on the engine's malloc/free/realloc (live, peak and total bytes
+  per caller chain), then one on the dlmalloc layer, then following the free path of one large block.
+  Worth building early in any port.
 
 ---
 
@@ -236,6 +239,12 @@ Entries below that are this pattern: [MmQueryStatistics](#mmquerystatistics-stub
 - **Fix:** deliver interrupts on an event and wake the command processor right after delivery.
   Measured: ~90 to ~110 fps on a benchmark; SCB prologue 4.9 to 23.7 fps together with fence fixes.
 - **Check:** profile time spent in the command processor's register wait.
+- **Follow-up (SCB, same cause, much bigger):** in UE3 gameplay D3D does this ~110 times a frame (an
+  interrupt, then `WAIT_REG_MEM` until the handler clears a word). The idle command processor spun up to
+  300 us watching only the ring write pointer, so each round trip cost the whole spin even though the
+  handler was long done (~31 ms a frame). The spin must also end on the wake event and when the stalled
+  wait's condition holds. Measured: SCB mission 1 19.6 to 30 fps (the game's cap). Count interrupts and
+  memory waits per frame: equal counts point here.
 
 ---
 
@@ -354,3 +363,16 @@ Entries below that are this pattern: [MmQueryStatistics](#mmquerystatistics-stub
 - **Fix:** merge both discs' layout tables when merging the discs. Also: disc 2 with its title update can
   give the same executable as disc 1, so one lift may cover both (check the hash).
 - **Check:** load one map from each disc.
+
+### Content packages on the disc need the game's install step
+
+- **Game:** SCB (UE3)
+- **Symptom:** the HD texture pack on disc 2 (an STFS content package) is found and registered, but the
+  game keeps loading its standard textures.
+- **Cause:** the file manager sends texture streams to the package only after an "install" command mounts
+  it (here as `HDD_INSTALL`). On a console the disc 2 or install flow queues that command. With merged discs
+  nothing ever does, and no code calls the method that queues it.
+- **Fix:** extract the package, let the game's own probe find it, then have the runtime call the method that
+  queues the command, once, after sign-in (an earlier call fails the per-user check). Only when a package
+  is present.
+- **Check:** log the file manager's package root after boot, and compare one frame with and without.
