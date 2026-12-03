@@ -406,3 +406,14 @@ Entries below that are this pattern: [MmQueryStatistics](#mmquerystatistics-stub
   e.g. tan of FOV/2, then its caller), and turn the old hooks into no-ops.
 - **Check:** after forking, list every `PPC_FUNC(sub_...)` override and every hard-coded guest address; prove
   each one fires in the new game with a trace before trusting the feature.
+
+### Frame queue cap counting partial frames
+- **Symptom:** at a higher frame rate (vblank doubled for 60 fps), one heavy scene shows ~3 frames per second
+  while the guest still swaps ~50 times per second; thousands of dropped frames, render ms per frame looks huge.
+- **Cause:** the renderer queue caps finished Frames at N, but a guest frame is handed over in pieces each time the
+  title waits on the GPU (partial Frames). A title that waits ~70 times per frame overflows the cap with one
+  frame's pieces, so whole guest frames are dropped. Dropped frames answer their queries with the fallback, the
+  title runs further ahead, and it splits even more: a spiral.
+- **Fix:** cap distinct guest frames (partials of one frame are adjacent in the queue), not queue entries.
+- **Check:** log totals of partials and drops next to each `[frame]` line; drops should stay 0 when the renderer
+  keeps up (Blacklist prologue at 60: 15000 drops -> 0).
