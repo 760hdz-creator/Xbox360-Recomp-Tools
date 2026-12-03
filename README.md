@@ -76,6 +76,10 @@ Two things a port does itself, with the tools in `tools/`:
 - `gen_import_stubs.py <generated/> <game src/> <out .cpp>` writes logging stubs for every import that neither the
   library nor the game implements. It stops with an error if both define the same import.
 
+To find those functions in a new title, run
+[Xbox 360 Recomp Namer](https://github.com/760hdz-creator/Xbox360-Recomp-Namer): `namer.py scan ... --hooks hooks.cpp`
+names them and writes the hook code below, with the title's addresses filled in.
+
 If the title links XAPI fibers or drives XMA through its own XAudio, route those functions to the library with
 [`xr/fibers.h`](include/xr/fibers.h) and [`xr/xma.h`](include/xr/xma.h). `examples/` has the Blacklist and
 Double Agent versions, and `examples/blacklist_hooks.cpp` is Blacklist 360's whole config file: Blacklist builds
