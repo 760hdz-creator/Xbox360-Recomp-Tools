@@ -1,0 +1,3 @@
+# Wait for the title screen's first draws, then press START.
+wait:draws:200
+60:START

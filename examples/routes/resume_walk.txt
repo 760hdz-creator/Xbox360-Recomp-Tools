@@ -1,0 +1,3 @@
+# Main menu: "RESUME AT CHECKPOINT", then walk forward for 10 seconds.
+850:A, 2500:A
+3100:LY=1:300

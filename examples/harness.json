@@ -1,0 +1,27 @@
+{
+  "exe": "../runtime/build/game.exe",
+  "args": ["../assets/game/default.img"],
+  "profile_subdir": "GameRecomp",
+  "dump_env": "SCDA_DUMP_FRAME",
+  "dump_env_extra": {"SCDA_DUMP_BACKBUFFER": "1"},
+  "dump_name": "scda_frame_{frame}.bmp",
+  "fail_patterns": ["[fatal]"],
+  "scenarios": {
+    "boot": {
+      "description": "Cold boot to the title screen",
+      "timeout": 180,
+      "expect": ["[boot] calling _xstart", "[route] wait 0 fired"],
+      "route": "title.txt",
+      "dump_frames": [1500],
+      "compare": {"1500": "title_1500.bmp"}
+    },
+    "mission1": {
+      "description": "Resume the mission 1 checkpoint from a save, walk forward",
+      "save": "m1_start",
+      "route": "resume_walk.txt",
+      "timeout": 600,
+      "dump_frames": [3000, 4000],
+      "compare": {"3000": {"golden": "m1_3000.bmp", "max_changed_pct": 2.0}}
+    }
+  }
+}
