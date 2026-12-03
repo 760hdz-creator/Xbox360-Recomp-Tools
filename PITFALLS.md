@@ -1,0 +1,341 @@
+# Xbox 360 recomp pitfalls
+
+Each entry is a kernel, XAM, recompiler, audio or GPU behaviour that broke a real static recompilation
+(XenonRecomp + XenosRecomp style), with how it showed up, why, the fix, and a way to check it.
+
+Games: **SCDA** = Splinter Cell: Double Agent, **SCC** = Splinter Cell: Conviction,
+**SCB** = Splinter Cell: Blacklist. Guest function addresses are left out on purpose: they only apply
+to one executable.
+
+Contents
+
+- [The pattern behind half of these](#the-pattern-behind-half-of-these)
+- [Memory](#memory)
+- [Files, saves and content](#files-saves-and-content)
+- [XAM and Xbox LIVE](#xam-and-xbox-live)
+- [Threads, fibers and TLS](#threads-fibers-and-tls)
+- [Recompiler](#recompiler)
+- [Audio (XMA)](#audio-xma)
+- [GPU (Xenos)](#gpu-xenos)
+- [Discs](#discs)
+
+---
+
+## The pattern behind half of these
+
+**A stub that returns success but never writes its output.** The title then reads whatever was on its
+stack, or an untouched buffer, and acts on it. This is the most common cause of "works on Xenia, breaks
+here" in this list. Before stubbing an import as `return 0`, check whether it has an output pointer
+(an out struct, a `u32*`, a state word inside a buffer) and fill it the way Xenia does.
+
+Entries below that are this pattern: [MmQueryStatistics](#mmquerystatistics-stub-leaves-stack-garbage),
+[XMP state](#xmp-status-left-unwritten-mutes-the-music),
+[XLiveBase logon id](#xlivebase-polls-stuck-on-a-loading-screen),
+[XamUserGetSigninInfo](#xamusergetsignininfo--xamusergetname-left-unwritten),
+[profile settings](#unset-profile-settings-must-have-a-null-data-pointer).
+
+---
+
+## Memory
+
+### MmQueryStatistics stub leaves stack garbage
+
+- **Game:** SCDA
+- **Symptom:** odd memory decisions at boot; `GlobalMemoryStatus` returns nonsense.
+- **Cause:** XAPI `GlobalMemoryStatus` is built on `MmQueryStatistics`. A stub that returns success
+  without filling the `MM_STATISTICS` struct hands the title stack garbage.
+- **Fix:** fill all 26 big-endian u32 fields, `Length` (104) first, with console-like values.
+- **Check:** log `GlobalMemoryStatus` results from the title, or compare the struct against Xenia's.
+
+### Title total virtual memory must not be a constant
+
+- **Game:** SCB
+- **Symptom:** the game's own allocator (UE3 "Gear") grows by ~515 MB during the campaign load; a later
+  load runs out of memory even though the game itself holds ~135 MB.
+- **Cause:** `MM_STATISTICS` field +16 (title total virtual bytes) was Xenia's constant `0x2FFE0000`
+  (768 MB). The engine sizes its pool to `total - reserved`, so it believed it had ~768 MB to fill.
+- **Fix:** report `reserved + free physical bytes`, capped at the old constant, so `total - reserved` is the
+  free RAM of a 512 MB console.
+- **Check:** watch the engine's pool size after the first big load, with the constant vs the computed value.
+
+### NtAllocateVirtualMemory must align to the page size, not 64 KB
+
+- **Game:** SCB
+- **Symptom:** campaign load goes from 250 MB to 688 MB of guest memory; a later load runs out.
+- **Cause:** every request was aligned to 64 KB. The title makes thousands of 4 KB reservations, each
+  wasting ~60 KB.
+- **Fix:** align to 4 KB, or 64 KB only for large-page requests (`MEM_LARGE_PAGES`), like the console and Xenia.
+- **Check:** total reserved bytes after a load, before and after.
+
+### 4 KB-page allocations live in their own low heap
+
+- **Game:** SCB
+- **Symptom:** the main heap fills up while low addresses go unused.
+- **Cause:** on the 360 (and in Xenia) 4 KB-page virtual allocations come from `0x10000000-0x40000000`;
+  putting everything in one heap mixes small reservations with large ones.
+- **Fix:** serve 4 KB-page requests from a separate low heap at `0x10000000-0x40000000` and 64 KB-page
+  requests from the main heap.
+- **Check:** log the address range each allocation comes from.
+
+### XamFree must actually free
+
+- **Game:** SCB
+- **Symptom:** out of memory after ~7 minutes of play; the heap is left as fragments of 9 KB or less.
+- **Cause:** `XamFree` was a no-op. The title `XamAlloc`s and frees ~12 KB blocks constantly.
+- **Fix:** return the block to the heap it came from (check that the pointer is the start of an allocation).
+- **Check:** live heap size over a long idle run should stay flat.
+
+### MmMapIoSpace must return a real view
+
+- **Game:** SCB
+- **Symptom:** audio engine reads decoder state from low memory; XMA voices misbehave.
+- **Cause:** the title maps each XMA context's physical address with `MmMapIoSpace` to get an uncached
+  view. The stub returned 0.
+- **Fix:** return the physical-memory view: `0xA0000000 | (physical & 0x1FFFFFFF)` (match your runtime's
+  physical mapping).
+- **Check:** the returned view and the context's normal address must show the same bytes.
+
+### Engine allocator never reuses freed load buffers (open)
+
+- **Game:** SCB
+- **Symptom:** the engine allocator takes 514 MB from the system while the game never holds more than
+  ~136 MB at once.
+- **Cause (so far):** the package loader allocated 267 MB in total but never held more than 2.7 MB at a
+  time. Each buffer is freed before the next, yet the allocator takes new pages every time.
+  Not yet known why: queued frees never processed, an allocator rule our layout breaks, or freed pages
+  never merged.
+- **How it was found:** an allocation tracker on the engine's malloc/free/realloc, reporting live, peak and
+  total bytes per caller chain. Worth building early in any port.
+
+---
+
+## Files, saves and content
+
+### FileDispositionInformation (class 13) means delete on close
+
+- **Game:** SCB
+- **Symptom:** every boot starts a new game; saves look interrupted.
+- **Cause:** the save code deletes a lock file after each save through `NtSetInformationFile` class 13
+  (`FileDispositionInformation`, one `u8 DeleteFile`). Unhandled, the lock file stayed and the next boot
+  treated the save as unfinished.
+- **Fix:** remember the flag per handle and delete the host file (or empty folder) when the handle closes.
+  Refuse deletes inside the read-only game folder with `STATUS_ACCESS_DENIED`.
+- **Check:** save, quit, relaunch: the lock file must be gone and the save must load. Log unhandled
+  `NtSetInformationFile` classes so the next one is easy to spot.
+
+### Empty searches must end the right way
+
+- **Games:** SCDA, SCB
+- **Symptom:** save lists hang, loop, or show junk entries when there is nothing to list.
+- **Cause:** titles tell "nothing here" apart from errors by the exact return code.
+- **Fix:**
+  - `NtQueryDirectoryFile`: first call on an empty match returns `STATUS_NO_SUCH_FILE`; calls past the
+    last entry return `STATUS_NO_MORE_FILES`. Never list `.` and `..`.
+  - `XamEnumerate`: zero items returns `ERROR_NO_MORE_FILES` with `*ItemsReturned = 0`, also through the
+    `XOVERLAPPED` path (complete it, then return `ERROR_IO_PENDING`).
+  - `XamContentCreateEnumerator` on a missing folder: a valid handle that enumerates nothing, not an error.
+- **Check:** boot with no saves folder at all, then with an empty one.
+
+### Unset profile settings must have a null data pointer
+
+- **Game:** SCDA
+- **Symptom:** saving fails with "storage device is unavailable".
+- **Cause:** the reader only uses its zeroed default when the returned `pbData` is null. A non-null
+  pointer with size 0 made the 1000-byte `TITLE_SPECIFIC1-3` blobs empty, and the save path rejects that.
+- **Fix:** unset settings return source 0 and a null data pointer, like Xenia. Persist
+  `XamUserWriteProfileSettings` per setting id; reads return it with source 2. Take the type from the
+  setting id: titles may leave the type byte 0.
+- **Check:** save, restart, load.
+
+---
+
+## XAM and Xbox LIVE
+
+### XLiveBase polls stuck on a loading screen
+
+- **Game:** SCB
+- **Symptom:** the game sits forever on a loading screen with an Xbox LIVE notice.
+- **Cause:** the title polls `XMsgInProcessCall` app `0xFC` (XLiveBase) messages `0x58004` and
+  `0x58023` in a loop. A bare success with the buffer untouched never satisfies it.
+- **Fix:** as Xenia's xlivebase app: `0x58004` (logon id) writes 1 to the buffer and succeeds;
+  `0x58023` returns `E_FAIL` (no LIVE service).
+- **Check:** log every `XMsgInProcessCall` app/message pair during boot; any pair seen in a tight loop is
+  a candidate.
+
+### XMP status left unwritten mutes the music
+
+- **Games:** SCDA, SCC
+- **Symptom:** music fades to silence; everything else plays.
+- **Cause:** `XMsgInProcessCall(0xFA, 0x70009)` (XMP get status) returned success without writing the
+  state, so the title read a stack word as "user soundtrack playing" and faded its music bus to -96 dB.
+  `0x7001B` (get playback controller) has the same problem.
+- **Fix:** write state idle for `0x70009`; answer "title owns playback" for `0x7001B`.
+- **Check:** music still playing two minutes in.
+
+### XamUserGetSigninInfo / XamUserGetName left unwritten
+
+- **Game:** SCC
+- **Symptom:** crash right after pressing START on the title screen.
+- **Cause:** both were stubs that left the caller's struct as it was.
+- **Fix:** zero the 0x28-byte `X_USER_SIGNIN_INFO` (u64 xuid, u32 flags, u32 signin state, u32 guest
+  number, u32 sponsor, char name[16]), then fill it for user 0; other slots return `ERROR_NO_SUCH_USER`.
+  `XamUserGetName` writes the profile name.
+- **Check:** get past "press START".
+
+### Startup notifications
+
+- **Games:** SCDA, SCC, SCB
+- **Cause:** many titles wait for system notifications that only arrive at boot on a console.
+- **Fix:** as Xenia: the first system listener gets `XN_SYS_UI` on then off, and `XN_SYS_SIGNINCHANGED`
+  twice (user mask 1). After a title relaunch, send them again.
+- **Check:** log `XNotifyGetNext` calls; a title polling with an empty queue forever is waiting for one.
+
+---
+
+## Threads, fibers and TLS
+
+### Static TLS must come from the XEX header
+
+- **Game:** SCB
+- **Symptom:** first crash at boot, dereferencing `-1`.
+- **Cause:** the runtime (inherited from another game) used a fixed 0x100-byte TLS area and a `-1` seed.
+  SCB has 64 TLS slots and a 0x170-byte static TLS template.
+- **Fix:** size and fill static TLS from the XEX `tls_info` header (slot count, raw data address and size,
+  data size) for every thread.
+- **Check:** compare the TLS layout with the header when bringing up a new game.
+
+### Guest fibers need host fibers
+
+- **Game:** SCB
+- **Symptom:** hang or crash on `SwitchToFiber`.
+- **Cause:** XAPI fibers save and restore r1, r14-r31, f14-f31 and lr in a fiber struct. A recompiled
+  function cannot jump into the middle of another stack frame.
+- **Fix:** run each guest fiber on a host (Windows) fiber with its own PPC context. The first switch loads
+  r1/r14-r31/f14-f31/lr from the fiber struct and calls lr. `DeleteFiber` must delete the host fiber too.
+  `MmCreateKernelStack` / `MmDeleteKernelStack` return the stack top, as in Xenia.
+- **Check:** count live host fibers over a long run; it should not keep growing.
+
+### Interrupts by polling cost a frame's worth of latency
+
+- **Game:** SCC
+- **Symptom:** low frame rate with the GPU and CPU both mostly idle.
+- **Cause:** the command processor waits once per frame (`WAIT_REG_MEM`) until D3D's interrupt handler
+  acknowledges. The interrupt thread polled every 1 ms and the idle command processor slept 1 ms:
+  ~1.8 ms of serial latency per frame.
+- **Fix:** deliver interrupts on an event and wake the command processor right after delivery.
+  Measured: ~90 to ~110 fps on a benchmark; SCB prologue 4.9 to 23.7 fps together with fence fixes.
+- **Check:** profile time spent in the command processor's register wait.
+
+---
+
+## Recompiler
+
+### Switch tables must index on the low 32 bits
+
+- **Games:** SCDA, SCC
+- **Symptom:** rare access violation far past a jump table, deep in gameplay.
+- **Cause:** XenonRecomp emitted `switch (rN.u64)`. Code like `li rN,-1; addi rN,rN,1` leaves
+  `0x100000000` in the 64-bit register while the guest bounds check (`cmplwi`) sees 0. The default case was
+  `__builtin_unreachable`, so the host read the table 16 GB past its end.
+- **Fix:** switch on `rN.u32` everywhere; make the default case trap instead of unreachable.
+- **Check:** grep the generated code for `switch (` on `.u64`.
+
+### Functions reached only through data pointers
+
+- **Game:** SCB
+- **Symptom:** "indirect call to unmapped guest address" at boot.
+- **Cause:** functions referenced only from vtables or other data are not found by code analysis.
+- **Fix:** scan data for pointers into code and add them to the function list, but review the list: adding
+  every scan hit split a real function and caused a 2.1 GB allocation at boot. Keep a curated list per game.
+- **Check:** log every unmapped indirect call target with its caller.
+
+---
+
+## Audio (XMA)
+
+### A packet tail shorter than a frame length is padding
+
+- **Game:** SCB
+- **Symptom:** bursts of decoder errors and garbled audio (290 errors on one test route, 0 after the fix).
+- **Cause:** when fewer than 15 bits remain before a packet end and the next packet's first-frame offset is
+  0, the bits are padding. Reading a 15-bit frame length across the packet header gives a garbage length
+  and desyncs the stream.
+- **Fix:** treat those trailing bits as padding and continue at the next packet's first frame.
+- **Check:** count decoder errors on a long route.
+
+### Hardware loops
+
+- **Game:** SCDA
+- **Symptom:** looped sound effects and music stop after one pass (surround channels silent after ~50 s).
+- **Cause:** XAudio voices use loop count 255 with loop start/end bit offsets inside one input buffer; the
+  decoder ignored them. A first fix that looped per packet with a fresh decoder added ~512 samples of
+  silence at every loop.
+- **Fix:** decode per frame. Loop start and end are frame bit offsets; the loop end frame plays subframes
+  0..subEnd, loop start drops skip x 128 samples, decoder state carries across the jump. Loop subframe end
+  is dword1 bits 12-13, not 14-16.
+- **Check:** measure the music loop period (autocorrelation) against the loop fields.
+
+### Frames split across buffers
+
+- **Game:** SCC
+- **Symptom:** streamed music and cutscene sound stop within seconds.
+- **Cause:** a frame split across a packet boundary into a buffer not yet valid kept the current buffer.
+  The title only refills after the buffer is released, so the stream deadlocked.
+- **Fix:** carry the split part and release the buffer, as Xenia's XMA context does.
+- **Check:** play a streamed track for several minutes.
+
+### More than one render client
+
+- **Game:** SCC
+- **Cause:** the title registers two XAudio render driver clients; keeping only the last one drops the
+  other's audio.
+- **Fix:** pump every client and sum their frames.
+
+---
+
+## GPU (Xenos)
+
+### Single-level depth fetches smaller than the resolve
+
+- **Game:** SCB
+- **Symptom:** a bright 16-pixel strip on the right edge of the screen.
+- **Cause:** a depth-restore pass fetches 1200x720 from a pitch-aligned 1216x720 depth resolve. Binding the
+  whole texture stretched depth by 1216/1200, and the last columns read texels that were never written.
+- **Fix:** crop the bound view to the size in the fetch constant when it is smaller than the resolve.
+- **Check:** look at the right edge of any screen that restores depth.
+
+### Single-level depth fetches must not see the Hi-Z mips
+
+- **Game:** SCB
+- **Symptom:** a horizon band drawn over near geometry.
+- **Cause:** with a Hi-Z depth pyramid (max mips) stored on the same texture, a single-level `k_24_8` fetch
+  sampled the max mips.
+- **Fix:** bind pyramid level 0 only for single-level depth fetches.
+
+### tfetch3D on a 2D texture
+
+- **Game:** SCDA
+- **Symptom:** black screen in some levels (bloom/glow path).
+- **Cause:** shaders use `tfetch3D` on textures that are 2D; the translator bound an empty 3D slot.
+- **Fix:** mark fetch constants that are 2D and sample the 2D binding for them.
+
+### Pixel shaders that write depth
+
+- **Game:** SCB
+- **Symptom:** horizon band over near geometry; wrong lighting depth.
+- **Cause:** the translator ignored `oDepth`.
+- **Fix:** export `oDepth` as `SV_Depth` for shaders that write it.
+
+---
+
+## Discs
+
+### Multi-disc games: merge the file tables
+
+- **Game:** SCB (UE3)
+- **Symptom:** every disc 2 map fails to load (null file reader).
+- **Cause:** UE3 360 games keep a file table (`_dvd.layout`) per disc. Merging the two discs' files into
+  one folder but keeping disc 1's table hid every disc 2 file.
+- **Fix:** merge both discs' layout tables when merging the discs. Also: disc 2 with its title update can
+  give the same executable as disc 1, so one lift may cover both (check the hash).
+- **Check:** load one map from each disc.
