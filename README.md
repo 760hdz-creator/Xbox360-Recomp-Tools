@@ -62,10 +62,14 @@ until it crashes, you need to know which part of the game is responsible. MemTra
 game makes. It then shows you, in plain names, which parts of the game hold the most. You describe the game's
 memory system in a small settings file, and it writes the tracking code for you.
 
+### GPU tools: look inside the graphics data ([gpu](gpu/))
+
+When a port draws something wrong, you need to see what the game actually handed the Xbox graphics chip. These
+tools read a texture's settings and explain them in plain words. They turn raw graphics memory into a picture you
+can open, and list the drawing commands the game sent, step by step. No need to run the game for any of it.
+
 ### Coming soon
 
-- **GPU tools** (`gpu/`): look inside the Xbox graphics chip's data. Read texture settings, turn raw texture memory
-  into pictures, and list the commands the game sends to the graphics chip.
 - **XMA test bench** (`xma/`): test the game's audio decoding on its own, without running the game.
 
 ## For developers
@@ -80,6 +84,7 @@ py -I -m unittest discover -s namer/tests
 py -I -m unittest discover -s disctools/tests
 py -I -m unittest discover -s harness/tests
 py -I -m unittest discover -s memtrack/tests
+py -I -m unittest discover -s gpu/tests
 memtrack\tests\build_tests.bat <XenonRecomp checkout>
 runtime\build.bat <XenonRecomp checkout>    # then runtime\build\xr_tests.exe (see runtime/README.md)
 ```

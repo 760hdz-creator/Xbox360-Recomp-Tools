@@ -8,7 +8,7 @@ STATE.md with details.
 - Old repos: pointer README, archived on Forge, GitLab, GitHub.
 
 - memtrack/ (#6).
+- gpu/ (#7).
 
 ## Next
-- gpu/ (#7): GPU debug tools for XenosRecomp ports.
 - xma/ (#8): offline XMA test bench.
