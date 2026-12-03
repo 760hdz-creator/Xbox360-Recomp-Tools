@@ -7,14 +7,14 @@ made for one game reaches every game that uses the library.
 
 It comes from three 8gram Labs ports: Splinter Cell: Double Agent, Splinter Cell: Conviction and Splinter Cell:
 Blacklist (Xbox 360). The bugs it already handles are written up in
-[Xbox 360 Recomp Pitfalls](https://github.com/760hdz-creator/Xbox360-Recomp-Pitfalls).
+[Xbox 360 Recomp Pitfalls](../docs/pitfalls/).
 
 **Status:** v0, Windows only (clang-cl). 178 of Blacklist 360's 358 imports are implemented here; the rest are
 logging stubs generated per game. 76 unit tests, none of which need game files.
 
-> Only download from the official [Forge](https://git.8gramlabs.com/8gramlabs/Xbox360-Recomp-Runtime),
-> [GitLab](https://gitlab.com/octagram-labs-group/Xbox360-Recomp-Runtime) or
-> [GitHub](https://github.com/760hdz-creator/Xbox360-Recomp-Runtime) repositories (releases pages once there are
+> Only download from the official [Forge](https://git.8gramlabs.com/8gramlabs/Xbox360-Recomp-Tools),
+> [GitLab](https://gitlab.com/octagram-labs-group/Xbox360-Recomp-Tools) or
+> [GitHub](https://github.com/760hdz-creator/Xbox360-Recomp-Tools) repositories (releases pages once there are
 > releases), or from recomp launcher sites like [RecompLauncher](https://recomplauncher.com) or
 > [Quiver](https://github.com/tgeorgiadis/quiver).
 
@@ -77,7 +77,7 @@ Two things a port does itself, with the tools in `tools/`:
   library nor the game implements. It stops with an error if both define the same import.
 
 To find those functions in a new title, run
-[Xbox 360 Recomp Namer](https://github.com/760hdz-creator/Xbox360-Recomp-Namer): `namer.py scan ... --hooks hooks.cpp`
+[Xbox 360 Recomp Namer](../namer/): `namer.py scan ... --hooks hooks.cpp`
 names them and writes the hook code below, with the title's addresses filled in.
 
 If the title links XAPI fibers or drives XMA through its own XAudio, route those functions to the library with

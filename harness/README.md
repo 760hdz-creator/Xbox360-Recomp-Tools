@@ -7,13 +7,13 @@ against golden images. Exit code 0 when everything passes, so it is one CI step.
 Nothing in it is game-specific: the game, its folders, its log markers and its environment switches live in one
 `harness.json` next to the port. Python 3.8+, standard library only. MIT licensed.
 
-> Only download from the official [Forge](https://git.8gramlabs.com/8gramlabs/Xbox360-Recomp-TestHarness),
-> [GitLab](https://gitlab.com/octagram-labs-group/Xbox360-Recomp-TestHarness) or
-> [GitHub](https://github.com/760hdz-creator/Xbox360-Recomp-TestHarness) repositories (releases pages once there
+> Only download from the official [Forge](https://git.8gramlabs.com/8gramlabs/Xbox360-Recomp-Tools),
+> [GitLab](https://gitlab.com/octagram-labs-group/Xbox360-Recomp-Tools) or
+> [GitHub](https://github.com/760hdz-creator/Xbox360-Recomp-Tools) repositories (releases pages once there
 > are releases), or from recomp launcher sites like [RecompLauncher](https://recomplauncher.com) or
 > [Quiver](https://github.com/tgeorgiadis/quiver).
 
-Made for ports built on [Xbox360-Recomp-Runtime](https://gitlab.com/octagram-labs-group/Xbox360-Recomp-Runtime)
+Made for ports built on [Xbox360-Recomp-Runtime](../runtime/)
 (its `XR_AUTOPRESS` scripted pad), but any game that reads an input script and dumps frames from environment
 variables works.
 

@@ -5,7 +5,7 @@ function is `sub_8XXXXXXX`; this finds the ones you need to know about first, an
 
 - **`scan`** finds the XDK library code every title links statically (XAPI fibers, VirtualAlloc, XAudio's XMA
   register access, plus 87 to 160 import wrappers in the titles measured) by rules that work in any title. It can also write the
-  C++ hooks [Xbox 360 Recomp Runtime](https://github.com/760hdz-creator/Xbox360-Recomp-Runtime) needs, with the
+  C++ hooks [Xbox 360 Recomp Runtime](../runtime/) needs, with the
   addresses filled in.
 - **`transfer`** copies names from another title or build that shares code: the same engine in a sequel, a
   different title update, a demo.
@@ -17,9 +17,9 @@ function is `sub_8XXXXXXX`; this finds the ones you need to know about first, an
 Python 3.8 or newer, standard library only. MIT licensed. **It ships no game data**: the rules hold public XDK API
 names and hardware register addresses, and the signatures are one-way hashes (no code bytes, no game text).
 
-> Only download from the official [Forge](https://git.8gramlabs.com/8gramlabs/Xbox360-Recomp-Namer),
-> [GitLab](https://gitlab.com/octagram-labs-group/Xbox360-Recomp-Namer) or
-> [GitHub](https://github.com/760hdz-creator/Xbox360-Recomp-Namer) repositories (releases pages once there are
+> Only download from the official [Forge](https://git.8gramlabs.com/8gramlabs/Xbox360-Recomp-Tools),
+> [GitLab](https://gitlab.com/octagram-labs-group/Xbox360-Recomp-Tools) or
+> [GitHub](https://github.com/760hdz-creator/Xbox360-Recomp-Tools) repositories (releases pages once there are
 > releases), or from recomp launcher sites like [RecompLauncher](https://recomplauncher.com) or
 > [Quiver](https://github.com/tgeorgiadis/quiver).
 

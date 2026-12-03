@@ -7,9 +7,9 @@ Gets a game's files out of its discs and packages, in the shape a static recompi
 One command-line tool, Python 3.8+ with only the standard library, plus a small native `xex_dump` for the step
 that needs XenonRecomp's XEX code. MIT licensed. It contains no game data and no console keys.
 
-> Only download from the official [Forge](https://git.8gramlabs.com/8gramlabs/Xbox360-Recomp-DiscTools),
-> [GitLab](https://gitlab.com/octagram-labs-group/Xbox360-Recomp-DiscTools) or
-> [GitHub](https://github.com/760hdz-creator/Xbox360-Recomp-DiscTools) repositories (releases pages once there
+> Only download from the official [Forge](https://git.8gramlabs.com/8gramlabs/Xbox360-Recomp-Tools),
+> [GitLab](https://gitlab.com/octagram-labs-group/Xbox360-Recomp-Tools) or
+> [GitHub](https://github.com/760hdz-creator/Xbox360-Recomp-Tools) repositories (releases pages once there
 > are releases), or from recomp launcher sites like [RecompLauncher](https://recomplauncher.com) or
 > [Quiver](https://github.com/tgeorgiadis/quiver).
 
