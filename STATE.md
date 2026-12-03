@@ -19,14 +19,15 @@ Only author of the runtime in all three repos: 8gram Labs.
 
 ## Plan (ETA total ~8-10 h of work)
 1. [x] Repo skeleton, files copied (62 files)
-2. [ ] Seam: include/xr/config.h (XrTitleConfig: image size/hash, save root, language, hooks) replacing
-       settings.h / prompts.h / hardcoded guest addresses (memory.cpp Gear tags, xma_blacklist, image_loader)
-3. [ ] Neutral names: XR_IMPORT (SCDA_IMPORT kept as alias), env XR_* with SCDA_* fallback (XrEnv)
-4. [ ] CMake: static lib xr_runtime, XR_GENERATED_DIR (ppc_config.h + ppc_context.h), FFmpeg optional
-5. [ ] Tests build + pass (known crash after guest_heap_reuses_and_coalesces_freed_ranges: fix or quarantine)
-6. [ ] tools/gen_import_stubs.py skips imports the library implements
+2. [x] Seam: include/xr/config.h (XrTitleConfig + hooks) replaces settings.h / prompts.h / BL guest addresses
+3. [x] Neutral names: XR_IMPORT (SCDA_IMPORT alias), env XR_* with SCDA_* fallback (XrEnv)
+4. [x] CMake: xr_core (HLE) + xr_runtime (+ guest memory), XR_GENERATED_DIR or XR_XENON_DIR, FFmpeg optional
+5. [x] Tests 76/76 (old suite crash: memory logs read guest r1+88 with r1=0; fixed). Commit 260ce37
+6. [x] tools: gen_import_stubs.py skips library imports (BL: 178 of 358 in lib); list_imports.py takes args (BL output identical)
 7. [ ] Proof: local clone of BL in scratch linking the lib, BL_GENERATED -> original generated/ (read only)
 8. [ ] README, THIRD_PARTY_NOTICES, push to GitLab + forge + GitHub, homepage card, pitfalls cross-link
 
 ## Now
-Step 2.
+Step 6, then 7. Build: build.bat <XenonRecomp dir>; tests: build\xr_tests.exe [name filter].
+Game wiring: XrConfig() fields/hooks, XrInitGuestMemory, XrInitDataImports(table), RuntimeLogOpen,
+XrSwitchToFiber (xr/fibers.h), g_contentDir/g_profileDir. Renderer keeps its own g_physicalViewsCommitted.
