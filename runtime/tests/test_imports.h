@@ -15,6 +15,7 @@ PPC_EXTERN_FUNC(__imp__NtCreateFile);
 PPC_EXTERN_FUNC(__imp__NtFreeVirtualMemory);
 PPC_EXTERN_FUNC(__imp__NtOpenFile);
 PPC_EXTERN_FUNC(__imp__NtQueryDirectoryFile);
+PPC_EXTERN_FUNC(__imp__NtQueryVirtualMemory);
 PPC_EXTERN_FUNC(__imp__NtReadFile);
 PPC_EXTERN_FUNC(__imp__NtWaitForSingleObjectEx);
 PPC_EXTERN_FUNC(__imp__ObReferenceObjectByHandle);

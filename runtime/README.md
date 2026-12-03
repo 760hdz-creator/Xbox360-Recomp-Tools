@@ -10,7 +10,7 @@ Blacklist (Xbox 360). The bugs it already handles are written up in
 [Xbox 360 Recomp Pitfalls](../docs/pitfalls/).
 
 **Status:** v0, Windows only (clang-cl). 178 of Blacklist 360's 358 imports are implemented here; the rest are
-logging stubs generated per game. 76 unit tests, none of which need game files.
+logging stubs generated per game. 77 unit tests, none of which need game files.
 
 > Only download from the official [Forge](https://git.8gramlabs.com/8gramlabs/Xbox360-Recomp-Tools),
 > [GitLab](https://gitlab.com/octagram-labs-group/Xbox360-Recomp-Tools) or
