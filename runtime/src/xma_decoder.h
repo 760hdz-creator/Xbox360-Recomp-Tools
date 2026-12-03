@@ -23,6 +23,8 @@ int scda_xma_decode_packet(ScdaXmaStream* stream, const uint8_t* packet, int16_t
 // headers already removed. Decoder state carries over from the previous frame, as on the
 // hardware. Returns samples per channel written (512), or < 0 on a bitstream error.
 int scda_xma_decode_frame(ScdaXmaStream* stream, const uint8_t* bits, int nbits, int16_t* out, int max_samples);
+// Stops the decoder library printing bitstream errors (tools that try several setups on purpose).
+void scda_xma_quiet(void);
 
 #ifdef __cplusplus
 }

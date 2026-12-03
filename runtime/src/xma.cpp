@@ -201,7 +201,7 @@ bool DecodeFrame(uint32_t c, Decode& d)
                 {
                     // Whole looped buffer, once per loop setup: name = ctx, loop fields, format.
                     char path[512];
-                    snprintf(path, sizeof(path), "%s\loop_ctx%d_%u_%u_%u_%u_ch%d_%d.xma", dir, Index(c),
+                    snprintf(path, sizeof(path), "%s/loop_ctx%d_%u_%u_%u_%u_ch%d_%d.xma", dir, Index(c),
                         Get(c, kLoopStart), pos, Get(c, kLoopSubEnd), Get(c, kLoopSubSkip), d.channels, d.rate);
                     if (FILE* f = fopen(path, "rb"))
                         fclose(f);

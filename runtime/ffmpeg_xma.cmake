@@ -14,8 +14,8 @@ if(NOT EXISTS "${XR_FFMPEG_BUILD}/libavutil/ffversion.h")
         "#ifndef AVUTIL_FFVERSION_H\n#define AVUTIL_FFVERSION_H\n#define FFMPEG_VERSION \"n7.1\"\n#endif\n")
 endif()
 
-add_library(xr_xma STATIC ${FFMPEG_AVUTIL_SOURCES} ${FFMPEG_AVCODEC_SOURCES} src/xma_ffmpeg.c)
-target_include_directories(xr_xma PRIVATE "${XR_FFMPEG_BUILD}" "${FFMPEG_SRC}" src)
+add_library(xr_xma STATIC ${FFMPEG_AVUTIL_SOURCES} ${FFMPEG_AVCODEC_SOURCES} "${CMAKE_CURRENT_LIST_DIR}/src/xma_ffmpeg.c")
+target_include_directories(xr_xma PRIVATE "${XR_FFMPEG_BUILD}" "${FFMPEG_SRC}" "${CMAKE_CURRENT_LIST_DIR}/src")
 # CPPFLAGS from configure's config.mak (msvc toolchain).
 target_compile_definitions(xr_xma PRIVATE HAVE_AV_CONFIG_H _ISOC99_SOURCE _FILE_OFFSET_BITS=64
     _LARGEFILE_SOURCE _WIN32_WINNT=0x0600 _USE_MATH_DEFINES _CRT_SECURE_NO_WARNINGS

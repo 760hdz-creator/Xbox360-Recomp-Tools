@@ -30,3 +30,5 @@ int scda_xma_decode_frame(ScdaXmaStream* stream, const uint8_t* bits, int nbits,
     (void)max_samples;
     return -1;
 }
+
+void scda_xma_quiet(void) {}

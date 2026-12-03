@@ -68,9 +68,12 @@ When a port draws something wrong, you need to see what the game actually handed
 tools read a texture's settings and explain them in plain words. They turn raw graphics memory into a picture you
 can open, and list the drawing commands the game sent, step by step. No need to run the game for any of it.
 
-### Coming soon
+### XMA test bench: checks the game's audio on its own ([xma](xma/))
 
-- **XMA test bench** (`xma/`): test the game's audio decoding on its own, without running the game.
+Xbox 360 games keep their sound in XMA, a compressed format the console decodes with a special chip. When a port's
+sound clicks, skips or goes quiet, this bench tells you whether the audio data is broken or the port reads it wrong.
+It does this without starting the game. It can also dig the sounds out of a game's sound files, check them, and
+save them as WAV files you can listen to.
 
 ## For developers
 
@@ -85,14 +88,16 @@ py -I -m unittest discover -s disctools/tests
 py -I -m unittest discover -s harness/tests
 py -I -m unittest discover -s memtrack/tests
 py -I -m unittest discover -s gpu/tests
+py -I -m unittest discover -s xma/tests
 memtrack\tests\build_tests.bat <XenonRecomp checkout>
 runtime\build.bat <XenonRecomp checkout>    # then runtime\build\xr_tests.exe (see runtime/README.md)
+xma\bench\build.bat <FFmpeg n7.1 build>      # the XMA decoder bench (see xma/README.md)
 ```
 
 ## History
 
 These tools started out as five separate repositories (Xbox360-Recomp-Runtime, -Pitfalls, -Namer, -DiscTools and
--TestHarness). They were moved here with their full history. The old repositories are archived and point here.
+-TestHarness). They were moved here with their full history, and the old repositories were removed.
 
 ## License
 

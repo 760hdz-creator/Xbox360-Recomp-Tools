@@ -155,3 +155,5 @@ int scda_xma_decode_packet(ScdaXmaStream* x, const uint8_t* packet, int16_t* out
     }
     return written;
 }
+
+void scda_xma_quiet(void) { av_log_set_level(AV_LOG_QUIET); }
