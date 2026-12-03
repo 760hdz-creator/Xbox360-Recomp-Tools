@@ -1,0 +1,123 @@
+{
+  "format": 1,
+  "notes": "Rules name XDK library code that titles link statically. Every rule must match exactly one function in a title, else it names nothing there. 'checked' lists the titles where the match was confirmed by hand.",
+  "rules": [
+    {
+      "name": "SwitchToFiber",
+      "confidence": "strong",
+      "why": "XAPI SwitchToFiber saves the non-volatile registers into the current fiber and ends with a tail branch to KeSetCurrentStackPointers.",
+      "match": {"tail_import": "KeSetCurrentStackPointers", "min_size": 256},
+      "hook": "fiber_switch",
+      "checked": ["Splinter Cell: Blacklist (TU3)"]
+    },
+    {
+      "name": "DeleteFiber",
+      "confidence": "strong",
+      "why": "XAPI DeleteFiber frees the fiber's kernel stack (MmDeleteKernelStack) and nothing else from the kernel.",
+      "match": {"imports_exact": ["MmDeleteKernelStack"], "max_size": 160},
+      "hook": "fiber_delete",
+      "checked": ["Splinter Cell: Blacklist (TU3)"]
+    },
+    {
+      "name": "VirtualAlloc",
+      "confidence": "medium",
+      "why": "XAPI VirtualAlloc: a small function whose only kernel call is NtAllocateVirtualMemory. The runtime's allocation tags use the return address of that call.",
+      "match": {"imports_exact": ["NtAllocateVirtualMemory"], "max_size": 128},
+      "hook": "virtual_alloc",
+      "checked": ["Splinter Cell: Blacklist (TU3)"]
+    },
+    {
+      "name": "VirtualFree",
+      "confidence": "medium",
+      "why": "XAPI VirtualFree: a small function whose only kernel call is NtFreeVirtualMemory.",
+      "match": {"imports_exact": ["NtFreeVirtualMemory"], "max_size": 128}
+    },
+    {
+      "name": "XAudio_XmaGetContextArray",
+      "confidence": "strong",
+      "why": "XAudio reads the XMA context array address from register 0x7FEA1800 into a global, in a 24-byte function.",
+      "match": {"mmio_exact": ["7FEA1800"], "max_size": 32},
+      "hook": "xma_ensure_array",
+      "checked": ["Splinter Cell: Blacklist (TU3)", "Splinter Cell: Double Agent", "Splinter Cell: Conviction"]
+    },
+    {
+      "name": "XAudio_XmaKickContexts",
+      "confidence": "strong",
+      "why": "Older XAudio: sets one bit per context of a voice set in the kick register 0x7FEA1940 (register index 0x1FFA8650).",
+      "match": {"mmio_exact": ["7FEA1940"], "max_size": 512},
+      "hook": "xma_kick",
+      "checked": ["Splinter Cell: Double Agent"]
+    },
+    {
+      "name": "XAudio_XmaLockContexts",
+      "confidence": "strong",
+      "why": "Older XAudio: sets one bit per context of a voice set in the lock register 0x7FEA1A40.",
+      "match": {"mmio_exact": ["7FEA1A40"], "max_size": 512},
+      "hook": "xma_lock",
+      "checked": ["Splinter Cell: Double Agent"]
+    },
+    {
+      "name": "XAudio_XmaUpdateVoiceSets",
+      "confidence": "medium",
+      "why": "Newer XAudio: walks the voice-set table under a critical section and reads register 0x7FEA1804.",
+      "match": {"mmio_exact": ["7FEA1804"], "imports_include": ["RtlEnterCriticalSection"], "max_size": 1024},
+      "hook": "xma_update_sets",
+      "checked": ["Splinter Cell: Blacklist (TU3)", "Splinter Cell: Conviction"]
+    }
+  ],
+  "wrapper_aliases": {
+    "NtAllocateVirtualMemory": "VirtualAlloc",
+    "NtFreeVirtualMemory": "VirtualFree",
+    "NtQueryVirtualMemory": "VirtualQuery",
+    "NtCreateEvent": "CreateEvent",
+    "NtSetEvent": "SetEvent",
+    "NtClearEvent": "ResetEvent",
+    "NtCreateMutant": "CreateMutex",
+    "NtReleaseMutant": "ReleaseMutex",
+    "NtCreateSemaphore": "CreateSemaphore",
+    "NtReleaseSemaphore": "ReleaseSemaphore",
+    "NtDuplicateObject": "DuplicateHandle",
+    "NtFlushBuffersFile": "FlushFileBuffers",
+    "NtResumeThread": "ResumeThread",
+    "NtSuspendThread": "SuspendThread",
+    "NtWaitForSingleObjectEx": "WaitForSingleObjectEx",
+    "NtWaitForMultipleObjectsEx": "WaitForMultipleObjectsEx",
+    "NtYieldExecution": "SwitchToThread",
+    "ExCreateThread": "CreateThread",
+    "XamContentClose": "XContentClose",
+    "XamContentCreateEx": "XContentCreateEx",
+    "XamContentCreateEnumerator": "XContentCreateEnumerator",
+    "XamContentDelete": "XContentDelete",
+    "XamContentGetDeviceData": "XContentGetDeviceData",
+    "XamContentGetDeviceState": "XContentGetDeviceState",
+    "XamInputGetState": "XInputGetState",
+    "XamNotifyCreateListener": "XNotifyCreateListener",
+    "XamShowDeviceSelectorUI": "XShowDeviceSelectorUI",
+    "XamShowDirtyDiscErrorUI": "XShowDirtyDiscErrorUI",
+    "XamShowSigninUI": "XShowSigninUI",
+    "XamUserCreateAchievementEnumerator": "XUserCreateAchievementEnumerator",
+    "XamUserGetSigninState": "XUserGetSigninState",
+    "XamUserGetXUID": "XUserGetXUID",
+    "XamLoaderLaunchTitle": "XLaunchNewImage",
+    "NetDll_socket": "socket",
+    "NetDll_bind": "bind",
+    "NetDll_listen": "listen",
+    "NetDll_accept": "accept",
+    "NetDll_connect": "connect",
+    "NetDll_send": "send",
+    "NetDll_sendto": "sendto",
+    "NetDll_recv": "recv",
+    "NetDll_closesocket": "closesocket",
+    "NetDll_setsockopt": "setsockopt",
+    "NetDll_ioctlsocket": "ioctlsocket",
+    "NetDll_inet_addr": "inet_addr",
+    "NetDll_WSACleanup": "WSACleanup",
+    "NetDll_WSAGetLastError": "WSAGetLastError",
+    "NetDll_XNetCleanup": "XNetCleanup",
+    "NetDll_XNetConnect": "XNetConnect",
+    "NetDll_XNetGetConnectStatus": "XNetGetConnectStatus",
+    "NetDll_XNetGetTitleXnAddr": "XNetGetTitleXnAddr",
+    "NetDll_XNetServerToInAddr": "XNetServerToInAddr",
+    "NetDll_XNetXnAddrToMachineId": "XNetXnAddrToMachineId"
+  }
+}
