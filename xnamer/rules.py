@@ -7,6 +7,7 @@ Wrappers: a small function (<= WRAPPER_MAX_SIZE bytes) whose only kernel import 
 function in the title, is named xapi_X. That name states a fact. `alias` adds the XDK API name it most likely is
 (rules.json wrapper_aliases), which is a convention, not a proof.
 """
+import collections
 import json
 import os
 
@@ -68,4 +69,22 @@ def wrappers(feats, aliases, taken=()):
         if imp in aliases:
             e["alias"] = aliases[imp]
         names[addrs[0]] = e
+    return names
+
+
+def signature_names(feats, path):
+    """signatures.json: a signature names a function when exactly one function has its hash and size."""
+    with open(path, encoding="utf-8") as f:
+        sigs = json.load(f)["signatures"]
+    by_hash = collections.defaultdict(list)
+    for a, f in feats.items():
+        by_hash[(f.hash, f.size)].append(a)
+    names = {}
+    for s in sigs:
+        hits = by_hash.get((s["hash"], s["size"]), [])
+        if len(hits) == 1:
+            e = {"name": s["name"], "confidence": s["confidence"], "source": "signature"}
+            if s.get("hook"):
+                e["hook"] = s["hook"]
+            names[hits[0]] = e
     return names

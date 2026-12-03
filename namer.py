@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from xnamer.features import extract, extract_all
 from xnamer.hooks import emit
 from xnamer.image import Image
-from xnamer.rules import apply_rules, load_rules, wrappers
+from xnamer.rules import apply_rules, load_rules, signature_names, wrappers
 from xnamer.strings import transfer as strings_transfer
 from xnamer.transfer import match
 
@@ -50,23 +50,6 @@ def write_names(path, names, note):
             json.dump({"format": 1, "names": out}, f, indent=1)
     by = collections.Counter(e.get("source", "?") for e in names.values())
     print(f"[xnamer] {note}: {len(names)} named {dict(by)} -> {path}", file=sys.stderr)
-
-
-def signature_names(feats, path):
-    with open(path, encoding="utf-8") as f:
-        sigs = json.load(f)["signatures"]
-    by_hash = collections.defaultdict(list)
-    for a, f in feats.items():
-        by_hash[(f.hash, f.size)].append(a)
-    names = {}
-    for s in sigs:
-        hits = by_hash.get((s["hash"], s["size"]), [])
-        if len(hits) == 1:
-            e = {"name": s["name"], "confidence": s["confidence"], "source": "signature"}
-            if s.get("hook"):
-                e["hook"] = s["hook"]
-            names[hits[0]] = e
-    return names
 
 
 def cmd_scan(a):

@@ -13,7 +13,7 @@ sys.path.insert(0, ROOT)
 from xnamer.features import extract, extract_all  # noqa: E402
 from xnamer.hooks import emit, saved_lr_offset  # noqa: E402
 from xnamer.image import Image  # noqa: E402
-from xnamer.rules import apply_rules, load_rules, wrappers  # noqa: E402
+from xnamer.rules import apply_rules, load_rules, signature_names, wrappers  # noqa: E402
 from xnamer.transfer import match  # noqa: E402
 
 BASE = 0x82000000
@@ -161,7 +161,30 @@ class Rules(unittest.TestCase):
         site = self.t.addr["valloc"] + 16
         self.assertIn(f"ctx.lr) == 0x{site + 4:08X} ? GuestLoad32(ctx.r1.u32 + 88)", cpp)
         self.assertIn(f"PPC_FUNC(sub_{self.t.addr['switch']:08X}) {{ XrSwitchToFiber(ctx, base); }}", cpp)
-        self.assertIn("XmaLockVoiceSet(set);", cpp)
+        self.assertIn("const bool locks = !(GuestLoad32(set + 4) & 0x30000);", cpp)
+        self.assertIn("    if (locks)\n        XmaLockVoiceSet(set);", cpp)
+
+
+class Signatures(unittest.TestCase):
+    BODY = [MFLR_R12, stw(12, 1, -8), stwu(1, 1, -96), lis(3, 0x8200), addi(3, 3, 0x10), NOP, BLR]
+
+    def test_hash_is_stable(self):
+        # signatures.json depends on this exact masking: change features.py and every signature stops matching.
+        t = Title([("f", self.BODY)])
+        _, f = t.load()
+        self.assertEqual(f[t.addr["f"]].hash, "62c5943019151af6")
+
+    def test_signature_names_only_a_unique_match(self):
+        t = Title([("f", self.BODY)])
+        _, f = t.load()
+        sig = os.path.join(t.dir, "sigs.json")
+        h = f[t.addr["f"]].hash
+        with open(sig, "w") as fh:
+            json.dump({"signatures": [{"name": "Thing", "hash": h, "size": 28, "confidence": "strong"}]}, fh)
+        self.assertEqual(signature_names(f, sig)[t.addr["f"]]["name"], "Thing")
+        t2 = Title([("f", self.BODY), ("g", self.BODY)])
+        _, f2 = t2.load()
+        self.assertEqual(signature_names(f2, sig), {})
 
 
 class Transfer(unittest.TestCase):

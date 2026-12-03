@@ -4,7 +4,7 @@ Names functions in a recompiled Xbox 360 title. After [XenonRecomp](https://gith
 function is `sub_8XXXXXXX`; this finds the ones you need to know about first, and copies names in from other builds.
 
 - **`scan`** finds the XDK library code every title links statically (XAPI fibers, VirtualAlloc, XAudio's XMA
-  register access, about 100-160 import wrappers per title) by rules that work in any title. It can also write the
+  register access, plus 87 to 160 import wrappers in the titles measured) by rules that work in any title. It can also write the
   C++ hooks [Xbox 360 Recomp Runtime](https://github.com/760hdz-creator/Xbox360-Recomp-Runtime) needs, with the
   addresses filled in.
 - **`transfer`** copies names from another title or build that shares code: the same engine in a sequel, a
@@ -106,9 +106,12 @@ Later files win when two name the same function.
 On Splinter Cell: Double Agent, Conviction and Blacklist (Xbox 360), checked against functions identified by hand
 while porting them:
 
-- `scan` named every hand-identified XDK function in all three (fibers, VirtualAlloc, XAudio's XMA functions) with
-  no wrong names, and its `--hooks` output matches the hooks written by hand for Blacklist and Double Agent,
-  including the allocation-tag frame offset.
+- `scan` rules and signatures named every hand-identified XDK function (fibers, VirtualAlloc, XAudio's XMA
+  functions) in the titles that have them, with no wrong names. Its `--hooks` output is the same code as the hooks
+  written by hand for Blacklist and Double Agent, including the allocation-tag frame offset. `VirtualAlloc` /
+  `VirtualFree` in Double Agent were not identified by hand, so that match is unconfirmed.
+- The `xapi_*` wrapper names state only what the code shows (the one small function calling that import). Their
+  `alias` names are the usual XDK mapping and were not checked one by one.
 - `transfer` from Blacklist to Conviction paired 11,394 functions (8,364 identical, 3,030 through calls). Where
   both titles already had names from another source, 111 of 112 agreed.
 - 63 kernel/XAM imports have exactly one wrapper in all three titles.

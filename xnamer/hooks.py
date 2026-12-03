@@ -62,10 +62,17 @@ def emit(names, feats, image):
     if "xma_ensure_array" in h:
         out.append(_wrap(h["xma_ensure_array"], "XAudio reads the XMA context array register: allocate the array first.",
                          before="    XmaEnsureArray();\n"))
-    for hook, call in (("xma_kick", "XmaKickVoiceSet"), ("xma_kick_set", "XmaKickVoiceSet"), ("xma_lock", "XmaLockVoiceSet")):
+    for hook in ("xma_kick", "xma_kick_set"):
         if hook in h:
-            out.append(_wrap(h[hook], f"XAudio voice set (r3): after the title's register writes, {call} does the same.",
-                             after=f"    {call}(set);\n", keep_r3=True))
+            out.append(_wrap(h[hook], "XAudio voice set (r3): after the title's kick, the runtime enables the same contexts.",
+                             after="    XmaKickVoiceSet(set);\n", keep_r3=True))
+    if "xma_lock" in h:
+        # XAudio's lock loop skips a set that is already locked (flag 0x10000) or has flag 0x20000; it sets the flags
+        # itself, so they are read before the call.
+        out.append(_wrap(h["xma_lock"], "XAudio voice set (r3): the runtime disables the contexts when XAudio locks them\n"
+                                        "// (it skips sets with flag 0x10000 locked or 0x20000; read before the call sets them).",
+                         before="    const bool locks = !(GuestLoad32(set + 4) & 0x30000);\n",
+                         after="    if (locks)\n        XmaLockVoiceSet(set);\n", keep_r3=True))
     if "xma_update_sets" in h:
         a = h["xma_update_sets"]
         out.append(f"// sub_{a:08X}: newer XAudio's voice-set update (locks sets through a table). The table address is\n"
