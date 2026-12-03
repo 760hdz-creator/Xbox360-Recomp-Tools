@@ -397,3 +397,12 @@ Entries below that are this pattern: [MmQueryStatistics](#mmquerystatistics-stub
   environment variable. Save and content paths built from the environment variable do move; settings do not.
 - **Fix:** give the runtime an explicit override (`SCDA_SETTINGS=<file>`) and set it in every scripted run.
 - **Check:** log the option's value at startup in the test run.
+
+### Hooks copied from another game's runtime are silently dead
+- **Symptom:** a setting ported with a forked runtime (FOV slider) does nothing, with no error in the log.
+- **Cause:** the hook overrides `sub_<address>` and reads globals at fixed addresses from the first game. In the
+  new game those addresses are other functions (or never called), so the hook never fires or finds nothing.
+- **Fix:** re-find every hooked function and global in the new game (trace the math helper the feature uses,
+  e.g. tan of FOV/2, then its caller), and turn the old hooks into no-ops.
+- **Check:** after forking, list every `PPC_FUNC(sub_...)` override and every hard-coded guest address; prove
+  each one fires in the new game with a trace before trusting the feature.
