@@ -1,8 +1,17 @@
 # Xbox 360 Recomp Tools
 
-Shared tools for statically recompiled Xbox 360 games ([XenonRecomp](https://github.com/hedge-dev/XenonRecomp)
-ports), in one repository. They come out of three 8gram Labs ports: Splinter Cell: Double Agent, Conviction and
-Blacklist. Every tool works without game files of its own and ships none. MIT licensed.
+**A toolbox for bringing Xbox 360 games to PC.**
+
+Some people bring old console games to PC by translating the game's original code into code a PC can run. This
+is called *static recompilation*, and [XenonRecomp](https://github.com/hedge-dev/XenonRecomp) does it for Xbox 360
+games. Translating the code is only the start, though. The game still expects an Xbox around it: its disc, its
+memory, its controller, its sound chip and its graphics chip. Getting all of that right takes most of the work.
+
+We ran into the same problems again and again while porting three Splinter Cell games: Double Agent, Conviction and
+Blacklist. So we pulled the solutions out of those ports and put them here, so the next port doesn't have to start
+from zero.
+
+Everything here is free to use (MIT license). None of it contains game files: you bring your own copy of the game.
 
 > Only download from the official [Forge](https://git.8gramlabs.com/8gramlabs/Xbox360-Recomp-Tools),
 > [GitLab](https://gitlab.com/octagram-labs-group/Xbox360-Recomp-Tools) or
@@ -10,19 +19,61 @@ Blacklist. Every tool works without game files of its own and ships none. MIT li
 > releases), or from recomp launcher sites like [RecompLauncher](https://recomplauncher.com) or
 > [Quiver](https://github.com/tgeorgiadis/quiver).
 
-| Folder | Tool | What it does |
-|-|-|-|
-| [docs/pitfalls](docs/pitfalls/) | Pitfalls | Catalog of the bugs Xbox 360 recomp ports hit, with symptom, cause and fix |
-| [runtime](runtime/) | Runtime | C++ kernel/XAM library a port links: memory, threads, fibers, files, content, input, XMA audio |
-| [namer](namer/) | Namer | Finds and names the XDK library functions in a title, transfers names between titles, writes the runtime's hooks |
-| [disctools](disctools/) | Disc Tools | Disc images (XGD1-3, xiso), STFS packages, multi-disc merge, XEX info, the decrypted and patched `default.xex` image |
-| [harness](harness/) | Test Harness | Repeatable test runs: save snapshots, input routes, log checks, golden frame comparisons, CI exit code |
-| [memtrack](memtrack/) | MemTrack | Which code holds the guest heap: allocators described in JSON, hooks generated, report with named caller chains |
+## What's in the box
 
-Each folder has its own README, tests and notes. The Python tools need Python 3.8+ and only the standard library.
-The runtime builds with CMake, clang-cl and Visual Studio 2022 Build Tools.
+### Pitfalls: the "we already made these mistakes" list ([docs/pitfalls](docs/pitfalls/))
 
-## Tests
+A plain list of the bugs that broke our ports. Examples: sound that stutters, saves that never show up, a game that
+freezes on a loading screen, or graphics that come out black. For each one it tells you what you'll see, why it
+happens, and how we fixed it. Read this first; it can save you weeks.
+
+### Runtime: the fake Xbox ([runtime](runtime/))
+
+The translated game still calls the Xbox's own system: "give me memory", "open this file", "is the controller
+plugged in?", "play this sound". The runtime answers those calls on a PC, so the game thinks it is still on an Xbox.
+It handles memory, threads, files, saves, controllers and the Xbox's compressed audio format (XMA). A new port links
+it in and gets all of that working on day one.
+
+### Namer: puts names on mystery code ([namer](namer/))
+
+A translated game is millions of lines of code with no names, just numbers like `sub_8275E178`. Every Xbox game,
+though, contains the same building blocks from Microsoft's developer kit. The namer recognizes those blocks and
+labels them, so you can see "this is the function that plays sound" instead of a number. It can also copy names
+from one game to another game built on the same engine. It even writes the code that connects those functions to
+the runtime for you.
+
+### Disc Tools: gets the game off the disc ([disctools](disctools/))
+
+Before you can port a game, you need its files. These tools open Xbox and Xbox 360 disc images, and unpack title
+updates and DLC. They also merge games that came on two discs into one folder. Last, they turn the game's main
+program (`default.xex`) into the clean, unlocked, updated file the translator needs.
+
+### Test Harness: plays the game for you and checks it ([harness](harness/))
+
+Testing a port by hand gets old fast. The harness starts the game from a saved spot and presses buttons on a script.
+It takes screenshots at set moments and compares them with known-good ones. If a change breaks something, like a
+crash, a missing message in the log, or a picture that looks different, it tells you right away. It also works in
+automatic builds (CI).
+
+### MemTrack: finds what's eating the memory ([memtrack](memtrack/))
+
+A real Xbox 360 has only 512 MB of memory for everything. When a port uses far more than that, or keeps growing
+until it crashes, you need to know which part of the game is responsible. MemTrack watches every memory request the
+game makes. It then shows you, in plain names, which parts of the game hold the most. You describe the game's
+memory system in a small settings file, and it writes the tracking code for you.
+
+### Coming soon
+
+- **GPU tools** (`gpu/`): look inside the Xbox graphics chip's data. Read texture settings, turn raw texture memory
+  into pictures, and list the commands the game sends to the graphics chip.
+- **XMA test bench** (`xma/`): test the game's audio decoding on its own, without running the game.
+
+## For developers
+
+Each folder has its own README with the details, plus tests and notes. The Python tools need Python 3.8 or newer
+and nothing else. The runtime builds with CMake, clang-cl and Visual Studio 2022 Build Tools.
+
+Run the tests:
 
 ```
 py -I -m unittest discover -s namer/tests
@@ -35,8 +86,8 @@ runtime\build.bat <XenonRecomp checkout>    # then runtime\build\xr_tests.exe (s
 
 ## History
 
-The tools were first published as separate repositories (Xbox360-Recomp-Runtime, -Pitfalls, -Namer, -DiscTools,
--TestHarness). They were merged here with their full history; the old repositories are archived and point here.
+These tools started out as five separate repositories (Xbox360-Recomp-Runtime, -Pitfalls, -Namer, -DiscTools and
+-TestHarness). They were moved here with their full history. The old repositories are archived and point here.
 
 ## License
 
