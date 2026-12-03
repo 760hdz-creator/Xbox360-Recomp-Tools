@@ -266,3 +266,16 @@ bool XrInitGuestMemory()
     return true;
 }
 
+
+void XrResetGuestHeaps()
+{
+    // Stack guard pages back to read/write (TitleHeapAlloc zeroes what it hands out).
+    DWORD old;
+    VirtualProtect(g_base + 0x40000000u, g_virtualHeap.Top() - 0x40000000u, PAGE_READWRITE, &old);
+    VirtualProtect(g_base + 0x10000000u, g_virtualLowHeap.Top() - 0x10000000u, PAGE_READWRITE, &old);
+    GuestAllocations().RemoveRange(0x10000000u, 0x7F000000u);
+    g_virtualLowHeap.Reset();
+    GuestAllocations().RemoveRange(0xA0000000u, 0xC0000000u);
+    g_virtualHeap.Reset();
+    g_physicalHeap.Reset();
+}

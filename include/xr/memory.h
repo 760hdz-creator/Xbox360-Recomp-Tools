@@ -12,3 +12,7 @@ void RuntimeLogOpen(const char* path);
 
 // The 3 allocation tags with the most live bytes: " tag live/allocated/freed MB" (for a periodic [mem] line).
 std::string GuestAllocTagReport();
+
+// Title relaunch: every title heap back to empty (low, main, physical; the service heap stays), stack guard pages
+// back to read/write, allocation records dropped. Call with all guest threads stopped, before reloading the image.
+void XrResetGuestHeaps();

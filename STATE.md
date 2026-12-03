@@ -24,10 +24,11 @@ Only author of the runtime in all three repos: 8gram Labs.
 4. [x] CMake: xr_core (HLE) + xr_runtime (+ guest memory), XR_GENERATED_DIR or XR_XENON_DIR, FFmpeg optional
 5. [x] Tests 76/76 (old suite crash: memory logs read guest r1+88 with r1=0; fixed). Commit 260ce37
 6. [x] tools: gen_import_stubs.py skips library imports (BL: 178 of 358 in lib); list_imports.py takes args (BL output identical)
-7. [ ] Proof: local clone of BL in scratch linking the lib, BL_GENERATED -> original generated/ (read only)
+7. [x] Proof: BL 6069daf clone (scratch) links blacklist.exe against the lib; 20 runtime files removed, game
+       config = examples/blacklist_hooks.cpp. Not run (no game windows without asking; other session owns BL)
 8. [ ] README, THIRD_PARTY_NOTICES, push to GitLab + forge + GitHub, homepage card, pitfalls cross-link
 
 ## Now
-Step 6, then 7. Build: build.bat <XenonRecomp dir>; tests: build\xr_tests.exe [name filter].
+Step 8. Build: build.bat <XenonRecomp dir>; tests: build\xr_tests.exe [name filter].
 Game wiring: XrConfig() fields/hooks, XrInitGuestMemory, XrInitDataImports(table), RuntimeLogOpen,
 XrSwitchToFiber (xr/fibers.h), g_contentDir/g_profileDir. Renderer keeps its own g_physicalViewsCommitted.

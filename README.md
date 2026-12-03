@@ -12,6 +12,12 @@ Blacklist (Xbox 360). The bugs it already handles are written up in
 **Status:** v0, Windows only (clang-cl). 178 of Blacklist 360's 358 imports are implemented here; the rest are
 logging stubs generated per game. 76 unit tests, none of which need game files.
 
+> Only download from the official [Forge](https://git.8gramlabs.com/8gramlabs/Xbox360-Recomp-Runtime),
+> [GitLab](https://gitlab.com/octagram-labs-group/Xbox360-Recomp-Runtime) or
+> [GitHub](https://github.com/760hdz-creator/Xbox360-Recomp-Runtime) repositories (releases pages once there are
+> releases), or from recomp launcher sites like [RecompLauncher](https://recomplauncher.com) or
+> [Quiver](https://github.com/tgeorgiadis/quiver).
+
 ## What is in it
 
 | Area | Files | Highlights |
@@ -72,7 +78,8 @@ Two things a port does itself, with the tools in `tools/`:
 
 If the title links XAPI fibers or drives XMA through its own XAudio, route those functions to the library with
 [`xr/fibers.h`](include/xr/fibers.h) and [`xr/xma.h`](include/xr/xma.h). `examples/` has the Blacklist and
-Double Agent versions.
+Double Agent versions, and `examples/blacklist_hooks.cpp` is Blacklist 360's whole config file: Blacklist builds
+and links against this library with it.
 
 ## Environment switches
 
