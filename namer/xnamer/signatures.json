@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "notes": "Masked-code hashes (xnamer/features.py) of XDK library functions with no distinctive import or register. A signature names a function only when exactly one function in the title has that hash and size. Hashes are one-way: no code bytes are stored.",
+  "signatures": [
+    {
+      "name": "XAudio_XmaKickVoiceSet",
+      "hash": "30c6137a94f6d21a",
+      "size": 264,
+      "confidence": "strong",
+      "hook": "xma_kick_set",
+      "why": "Newer XAudio: copies each entry's 48-byte context image into its hardware context and kicks it, then clears set flag 0x20000.",
+      "checked": ["Splinter Cell: Blacklist (TU3)"]
+    }
+  ]
+}
