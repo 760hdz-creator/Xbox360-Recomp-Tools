@@ -10,6 +10,9 @@ what your port is doing wrong.
 
 **[Read the catalog: PITFALLS.md](PITFALLS.md)**
 
+Most of these fixes ship as code in [Xbox 360 Recomp Runtime](https://github.com/760hdz-creator/Xbox360-Recomp-Runtime)
+(MIT), the shared kernel/XAM library the same ports use. Link it and you start with them already fixed.
+
 The short version: half of these are an import stubbed as "return success" that never writes its output,
 so the game reads stack garbage. Fill out-params the way Xenia does before you move on.
 
