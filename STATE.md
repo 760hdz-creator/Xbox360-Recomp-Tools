@@ -26,10 +26,11 @@ Only author of the runtime in all three repos: 8gram Labs.
 6. [x] tools: gen_import_stubs.py skips library imports (BL: 178 of 358 in lib); list_imports.py takes args (BL output identical)
 7. [x] Proof: BL 6069daf clone (scratch) links blacklist.exe against the lib; 20 runtime files removed, game
        config = examples/blacklist_hooks.cpp. Not run (no game windows without asking; other session owns BL)
-8. [ ] README, THIRD_PARTY_NOTICES, push to GitLab + forge + GitHub, homepage card, pitfalls cross-link
+8. [x] Published 2026-12-02: GitLab + forge + GitHub, homepage card, pitfalls cross-link, release-sync REPOS
 
 ## Now
-Step 8. Proof rebuild: tools/port_blacklist.py on a fresh BL clone; recreate junction external -> BL external,
-build, then delete the junction LINK ONLY ((Get-Item ...).Delete(), never rm -rf through it). Build: build.bat <XenonRecomp dir>; tests: build\xr_tests.exe [name filter].
+v0 published. Next: switch Blacklist 360 itself over (needs user OK + boot test; tools/port_blacklist.py), then
+backport SCDA/Conviction kernel/XAM fixes missing from BL. Proof rebuild: port_blacklist.py on a fresh BL clone,
+junction external -> BL external, build, then delete the junction LINK ONLY ((Get-Item ...).Delete()).
 Game wiring: XrConfig() fields/hooks, XrInitGuestMemory, XrInitDataImports(table), RuntimeLogOpen,
 XrSwitchToFiber (xr/fibers.h), g_contentDir/g_profileDir. Renderer keeps its own g_physicalViewsCommitted.
