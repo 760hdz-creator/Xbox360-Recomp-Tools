@@ -350,6 +350,17 @@ Entries below that are this pattern: [MmQueryStatistics](#mmquerystatistics-stub
 - **Cause:** the translator ignored `oDepth`.
 - **Fix:** export `oDepth` as `SV_Depth` for shaders that write it.
 
+### Display gamma type must be sRGB for a PC monitor
+
+- **Game:** SCB
+- **Symptom:** every map too dark, shadows crushed to black (mean luma about half of what it should be).
+- **Cause:** the `VdGetCurrentDisplayGamma` stub reported type 2 (BT.709, a TV). The title builds its display
+  gamma ramp from that type: it wrote an sRGB to BT.709 conversion (input 128 to 0.45, 16 to 0.023). A TV
+  decodes that signal back; a PC monitor shows it as sRGB, too dark.
+- **Fix:** report type 1 (sRGB), as Xenia does by default. Measured: SCB mission 1 mean luma 12 to 24.
+- **Check:** trace the ramp writes (`DC_LUT` index 0x1922 and entry 0x1925); with an sRGB display they
+  should be close to identity.
+
 ---
 
 ## Discs
