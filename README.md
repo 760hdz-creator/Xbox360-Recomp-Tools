@@ -17,6 +17,7 @@ Blacklist. Every tool works without game files of its own and ships none. MIT li
 | [namer](namer/) | Namer | Finds and names the XDK library functions in a title, transfers names between titles, writes the runtime's hooks |
 | [disctools](disctools/) | Disc Tools | Disc images (XGD1-3, xiso), STFS packages, multi-disc merge, XEX info, the decrypted and patched `default.xex` image |
 | [harness](harness/) | Test Harness | Repeatable test runs: save snapshots, input routes, log checks, golden frame comparisons, CI exit code |
+| [memtrack](memtrack/) | MemTrack | Which code holds the guest heap: allocators described in JSON, hooks generated, report with named caller chains |
 
 Each folder has its own README, tests and notes. The Python tools need Python 3.8+ and only the standard library.
 The runtime builds with CMake, clang-cl and Visual Studio 2022 Build Tools.
@@ -27,6 +28,8 @@ The runtime builds with CMake, clang-cl and Visual Studio 2022 Build Tools.
 py -I -m unittest discover -s namer/tests
 py -I -m unittest discover -s disctools/tests
 py -I -m unittest discover -s harness/tests
+py -I -m unittest discover -s memtrack/tests
+memtrack\tests\build_tests.bat <XenonRecomp checkout>
 runtime\build.bat <XenonRecomp checkout>    # then runtime\build\xr_tests.exe (see runtime/README.md)
 ```
 

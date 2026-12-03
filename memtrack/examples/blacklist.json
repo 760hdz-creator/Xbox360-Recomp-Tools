@@ -1,0 +1,28 @@
+{
+  "include": "runtime.h",
+  "code": ["0x82000000", "0x84200000"],
+  "trackers": [
+    {
+      "name": "heap", "prefix": "[memtrack]", "env": "MEMTRACK",
+      "skip": [["0x82722000", "0x82722400"], ["0x8275DF00", "0x8275EB00"]],
+      "hooks": [
+        {"func": "0x8275E178", "kind": "malloc", "size": "r4", "tag": "r7", "note": "engine heap allocator vtable +0"},
+        {"func": "0x8275E3C0", "kind": "realloc", "ptr": "r4", "size": "r5", "tag": "r8", "note": "vtable +4"},
+        {"func": "0x8275E5D8", "kind": "free", "ptr": "r4", "note": "vtable +8"}
+      ]
+    },
+    {
+      "name": "gear", "prefix": "[geartrack]", "env": "GEARTRACK", "hex_tags": true,
+      "skip": [["0x824C0000", "0x824E0000"]],
+      "hooks": [
+        {"func": "0x824DB1F0", "kind": "malloc", "size": "r5", "tag": "r6", "note": "Gear manager +4"},
+        {"func": "0x824DB208", "kind": "malloc", "size": "r5", "tag": "r7", "note": "Gear manager +8"},
+        {"func": "0x824DB940", "kind": "malloc", "size": "r5", "tag": "r7", "note": "forwarding manager +8"},
+        {"func": "0x824DB228", "kind": "realloc", "ptr": "r4", "size": "r5", "tag": "r6", "note": "Gear manager +12"},
+        {"func": "0x824DB240", "kind": "realloc", "ptr": "r4", "size": "r5", "tag": "r7", "note": "Gear manager +16"},
+        {"func": "0x824DB258", "kind": "free", "ptr": "r5", "note": "Gear manager +20"},
+        {"func": "0x824DBE80", "kind": "free", "ptr": "r5", "note": "forwarding manager +20"}
+      ]
+    }
+  ]
+}

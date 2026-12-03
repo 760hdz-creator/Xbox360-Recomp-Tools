@@ -7,8 +7,8 @@ STATE.md with details.
 - docs/pitfalls, runtime, namer, disctools, harness: merged from their old repos with history (git subtree).
 - Old repos: pointer README, archived on Forge, GitLab, GitHub.
 
+- memtrack/ (#6).
+
 ## Next
-- memtrack/ (#6): config-driven guest heap tracker: memtrack.json -> generated PPC_FUNC hooks, header-only core,
-  report tool that names caller chains.
 - gpu/ (#7): GPU debug tools for XenosRecomp ports.
 - xma/ (#8): offline XMA test bench.
