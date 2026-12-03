@@ -7,11 +7,10 @@
 //     0x20000, copies each hardware context back and locks it (0x7FEA1A40), then sets 0x20000.
 // Voice set layout as in xma.cpp: {u32 count, u32 flags, entries (96 bytes, +64 hardware context, +80 index)}.
 // Without these the contexts were created but never enabled: no XMA decoding at all.
-#include <runtime.h>
+// Example: one game's XAudio hooks (guest addresses are that game's; find your own).
+#include <xr/runtime.h>
+#include <xr/xma.h>
 
-void XmaEnsureArray();
-void XmaKickVoiceSet(uint32_t set);
-void XmaLockVoiceSet(uint32_t set);
 
 extern "C" PPC_FUNC(__imp__sub_8354E780);
 PPC_FUNC(sub_8354E780)

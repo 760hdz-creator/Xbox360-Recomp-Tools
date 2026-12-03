@@ -67,8 +67,7 @@ add_library(xr_core STATIC
     src/title.cpp
     src/watchdog.cpp
     src/xam.cpp
-    src/xma.cpp
-    src/xma_xaudio.cpp)
+    src/xma.cpp)
 target_include_directories(xr_core PUBLIC include ${XR_PPC_INCLUDES} PRIVATE src)
 target_compile_definitions(xr_core PUBLIC ${XR_DEFINES})
 target_compile_options(xr_core PRIVATE /clang:-march=sandybridge -fno-strict-aliasing /fp:strict)

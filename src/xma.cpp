@@ -23,6 +23,7 @@
 #include <mutex>
 #include <vector>
 #include <xr/runtime.h>
+#include <xr/xma.h>
 #include "xma_decoder.h"
 #include "xma_frames.h"
 #include <xr/perf.h>
@@ -469,7 +470,7 @@ XR_IMPORT(XMASetOutputBufferValid) { SetField(ctx, "set-out-valid", kOutValid, 1
 XR_IMPORT(XMASetOutputBufferReadOffset) { SetField(ctx, "set-out-read", kOutRead, ctx.r4.u32); }
 
 // XAudio's XMA voice set: {u32 count, u32 flags, entries (96 bytes: +0 48-byte context image,
-// +64 hardware context, +80 u16 context index)}. xma_xaudio.cpp calls these after XAudio's kick
+// +64 hardware context, +80 u16 context index)}. the game calls these (xr/xma.h) after XAudio's kick
 // and lock loops: a kick enables every context of the set (opening a decoder for its channel count
 // and rate), a lock disables them.
 // shortcut: a context reused for a new sound keeps its decoder (and any partial block) unless the

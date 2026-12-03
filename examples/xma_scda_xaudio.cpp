@@ -3,11 +3,10 @@
 // context in registers 0x7FEA1940 (sub_82400418) / 0x7FEA1A40 (sub_82400150), both loops over
 // every context of its voice set (r3).
 // shortcut: hooks on those functions instead of trapping the register writes.
+// Example: one game's XAudio hooks (guest addresses are that game's; find your own).
 #include <xr/runtime.h>
+#include <xr/xma.h>
 
-void XmaEnsureArray();
-void XmaKickVoiceSet(uint32_t set);
-void XmaLockVoiceSet(uint32_t set);
 
 extern "C" PPC_FUNC(__imp__sub_823FF580);
 PPC_FUNC(sub_823FF580)
