@@ -387,3 +387,13 @@ Entries below that are this pattern: [MmQueryStatistics](#mmquerystatistics-stub
   queues the command, once, after sign-in (an earlier call fails the per-user check). Only when a package
   is present.
 - **Check:** log the file manager's package root after boot, and compare one frame with and without.
+
+### Test runs read the user's real settings file
+
+- **Game:** SCB (any runtime that finds its settings with `SHGetKnownFolderPath`)
+- **Symptom:** a test run started with `LOCALAPPDATA` pointing at a scratch folder ignores the `settings.ini` put
+  there. The option being tested stays at the user's own value, and a test run can overwrite the user's file.
+- **Cause:** `SHGetKnownFolderPath(FOLDERID_LocalAppData)` reads the user profile, not the `LOCALAPPDATA`
+  environment variable. Save and content paths built from the environment variable do move; settings do not.
+- **Fix:** give the runtime an explicit override (`SCDA_SETTINGS=<file>`) and set it in every scripted run.
+- **Check:** log the option's value at startup in the test run.
