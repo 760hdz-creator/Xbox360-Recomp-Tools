@@ -44,7 +44,8 @@ Entries below that are this pattern: [MmQueryStatistics](#mmquerystatistics-stub
 - **Symptom:** odd memory decisions at boot; `GlobalMemoryStatus` returns nonsense.
 - **Cause:** XAPI `GlobalMemoryStatus` is built on `MmQueryStatistics`. A stub that returns success
   without filling the `MM_STATISTICS` struct hands the title stack garbage.
-- **Fix:** fill all 26 big-endian u32 fields, `Length` (104) first, with console-like values.
+- **Fix:** fill all 26 big-endian u32 fields with console-like values. `Length` is also an input: the
+  caller sets it to 104, and Xenia returns `STATUS_BUFFER_TOO_SMALL` when it differs.
 - **Check:** log `GlobalMemoryStatus` results from the title, or compare the struct against Xenia's.
 
 ### Title total virtual memory must not be a constant
@@ -52,10 +53,11 @@ Entries below that are this pattern: [MmQueryStatistics](#mmquerystatistics-stub
 - **Game:** SCB
 - **Symptom:** the game's own allocator (UE3 "Gear") grows by ~515 MB during the campaign load; a later
   load runs out of memory even though the game itself holds ~135 MB.
-- **Cause:** `MM_STATISTICS` field +16 (title total virtual bytes) was Xenia's constant `0x2FFE0000`
-  (768 MB). The engine sizes its pool to `total - reserved`, so it believed it had ~768 MB to fill.
-- **Fix:** report `reserved + free physical bytes`, capped at the old constant, so `total - reserved` is the
-  free RAM of a 512 MB console.
+- **Cause:** `MM_STATISTICS` field +16 (title total virtual bytes) was a constant `0x2FFE0000`
+  (~768 MB) taken from Xenia (upstream Xenia uses `0x2FFF0000`). The engine sizes its pool to `total - reserved`, so it believed it had ~768 MB to fill.
+- **Fix (workaround that worked for SCB):** report `reserved + free physical bytes`, capped at the old
+  constant, so `total - reserved` is the free RAM of a 512 MB console. What the real console reports here
+  is not confirmed.
 - **Check:** watch the engine's pool size after the first big load, with the constant vs the computed value.
 
 ### NtAllocateVirtualMemory must align to the page size, not 64 KB
@@ -64,17 +66,20 @@ Entries below that are this pattern: [MmQueryStatistics](#mmquerystatistics-stub
 - **Symptom:** campaign load goes from 250 MB to 688 MB of guest memory; a later load runs out.
 - **Cause:** every request was aligned to 64 KB. The title makes thousands of 4 KB reservations, each
   wasting ~60 KB.
-- **Fix:** align to 4 KB, or 64 KB only for large-page requests (`MEM_LARGE_PAGES`), like the console and Xenia.
+- **Fix:** align to the page size, like the console and Xenia. With base 0, `MEM_LARGE_PAGES` selects
+  64 KB pages and everything else 4 KB; with a nonzero requested base, Xenia takes the page size from the
+  heap that holds that address.
 - **Check:** total reserved bytes after a load, before and after.
 
 ### 4 KB-page allocations live in their own low heap
 
 - **Game:** SCB
 - **Symptom:** the main heap fills up while low addresses go unused.
-- **Cause:** on the 360 (and in Xenia) 4 KB-page virtual allocations come from `0x10000000-0x40000000`;
-  putting everything in one heap mixes small reservations with large ones.
-- **Fix:** serve 4 KB-page requests from a separate low heap at `0x10000000-0x40000000` and 64 KB-page
-  requests from the main heap.
+- **Cause:** Xenia serves 4 KB-page virtual allocations from a low heap (`0x00000000-0x40000000`, first
+  64 KB reserved), separate from the 64 KB-page heap. Putting everything in one heap mixes small
+  reservations with large ones.
+- **Fix:** serve 4 KB-page requests from a separate low heap and 64 KB-page requests from the main heap.
+  SCB's port uses `0x10000000-0x40000000` for the low heap.
 - **Check:** log the address range each allocation comes from.
 
 ### XamFree must actually free
@@ -91,8 +96,9 @@ Entries below that are this pattern: [MmQueryStatistics](#mmquerystatistics-stub
 - **Symptom:** audio engine reads decoder state from low memory; XMA voices misbehave.
 - **Cause:** the title maps each XMA context's physical address with `MmMapIoSpace` to get an uncached
   view. The stub returned 0.
-- **Fix:** return the physical-memory view: `0xA0000000 | (physical & 0x1FFFFFFF)` (match your runtime's
-  physical mapping).
+- **Fix:** return a valid guest view of that physical memory. In SCB's port that is
+  `0xA0000000 | (physical & 0x1FFFFFFF)`, because the runtime maps physical memory there; use your own
+  runtime's mapping. For the XMA case Xenia returns the source guest address it was given.
 - **Check:** the returned view and the context's normal address must show the same bytes.
 
 ### Engine allocator never reuses freed load buffers (open)
@@ -129,10 +135,12 @@ Entries below that are this pattern: [MmQueryStatistics](#mmquerystatistics-stub
 - **Symptom:** save lists hang, loop, or show junk entries when there is nothing to list.
 - **Cause:** titles tell "nothing here" apart from errors by the exact return code.
 - **Fix:**
-  - `NtQueryDirectoryFile`: first call on an empty match returns `STATUS_NO_SUCH_FILE`; calls past the
-    last entry return `STATUS_NO_MORE_FILES`. Never list `.` and `..`.
-  - `XamEnumerate`: zero items returns `ERROR_NO_MORE_FILES` with `*ItemsReturned = 0`, also through the
-    `XOVERLAPPED` path (complete it, then return `ERROR_IO_PENDING`).
+  - `NtQueryDirectoryFile` (NTSTATUS): when a file name or mask is given and nothing matches, return
+    `STATUS_NO_SUCH_FILE`; once the entries run out, `STATUS_NO_MORE_FILES` (Xenia returns that even on
+    a first query with no name). Never list `.` and `..`.
+  - `XamEnumerate` (Win32 error code): zero items returns `ERROR_NO_MORE_FILES` with
+    `*ItemsReturned = 0`. With an `XOVERLAPPED`, return `ERROR_IO_PENDING` and put the status and count
+    in the overlapped result.
   - `XamContentCreateEnumerator` on a missing folder: a valid handle that enumerates nothing, not an error.
 - **Check:** boot with no saves folder at all, then with an empty one.
 
@@ -158,7 +166,8 @@ Entries below that are this pattern: [MmQueryStatistics](#mmquerystatistics-stub
 - **Cause:** the title polls `XMsgInProcessCall` app `0xFC` (XLiveBase) messages `0x58004` and
   `0x58023` in a loop. A bare success with the buffer untouched never satisfies it.
 - **Fix:** as Xenia's xlivebase app: `0x58004` (logon id) writes 1 to the buffer and succeeds;
-  `0x58023` returns `E_FAIL` (no LIVE service).
+  `0x58023` (`XMessageGameInviteGetAcceptedInfo` in Xenia's logs) returns `E_FAIL`. That is Xenia's
+  "not implemented" answer, not confirmed console behaviour, but it is what got SCB moving.
 - **Check:** log every `XMsgInProcessCall` app/message pair during boot; any pair seen in a tight loop is
   a candidate.
 
@@ -178,8 +187,9 @@ Entries below that are this pattern: [MmQueryStatistics](#mmquerystatistics-stub
 - **Symptom:** crash right after pressing START on the title screen.
 - **Cause:** both were stubs that left the caller's struct as it was.
 - **Fix:** zero the 0x28-byte `X_USER_SIGNIN_INFO` (u64 xuid, u32 flags, u32 signin state, u32 guest
-  number, u32 sponsor, char name[16]), then fill it for user 0; other slots return `ERROR_NO_SUCH_USER`.
-  `XamUserGetName` writes the profile name.
+  number, u32 sponsor, char name[16]), then fill it for user 0; other slots return no such user (Xenia: HRESULT `0x80070525`).
+  `XamUserGetName` writes the profile name, bounded by the caller's buffer length; Xenia returns
+  `E_INVALIDARG` for user index 4 or above.
 - **Check:** get past "press START".
 
 ### Startup notifications
@@ -212,7 +222,8 @@ Entries below that are this pattern: [MmQueryStatistics](#mmquerystatistics-stub
   function cannot jump into the middle of another stack frame.
 - **Fix:** run each guest fiber on a host (Windows) fiber with its own PPC context. The first switch loads
   r1/r14-r31/f14-f31/lr from the fiber struct and calls lr. `DeleteFiber` must delete the host fiber too.
-  `MmCreateKernelStack` / `MmDeleteKernelStack` return the stack top, as in Xenia.
+  Host fibers are this port's choice, not the only way. Fibers also needed `MmCreateKernelStack`, which
+  returns the stack top as in Xenia (`MmDeleteKernelStack` returns a status).
 - **Check:** count live host fibers over a long run; it should not keep growing.
 
 ### Interrupts by polling cost a frame's worth of latency
@@ -234,8 +245,9 @@ Entries below that are this pattern: [MmQueryStatistics](#mmquerystatistics-stub
 
 - **Games:** SCDA, SCC
 - **Symptom:** rare access violation far past a jump table, deep in gameplay.
-- **Cause:** XenonRecomp emitted `switch (rN.u64)`. Code like `li rN,-1; addi rN,rN,1` leaves
-  `0x100000000` in the 64-bit register while the guest bounds check (`cmplwi`) sees 0. The default case was
+- **Cause:** XenonRecomp emitted `switch (rN.u64)`. Code that loads a 32-bit `-1` with a zero-extending load
+  (`lwz`, giving `0x00000000FFFFFFFF`) and then does `addi rN,rN,1` leaves `0x100000000` in the 64-bit
+  register, while the guest bounds check (`cmplwi`) only sees the low word: 0. The default case was
   `__builtin_unreachable`, so the host read the table 16 GB past its end.
 - **Fix:** switch on `rN.u32` everywhere; make the default case trap instead of unreachable.
 - **Check:** grep the generated code for `switch (` on `.u64`.
@@ -271,8 +283,10 @@ Entries below that are this pattern: [MmQueryStatistics](#mmquerystatistics-stub
   decoder ignored them. A first fix that looped per packet with a fresh decoder added ~512 samples of
   silence at every loop.
 - **Fix:** decode per frame. Loop start and end are frame bit offsets; the loop end frame plays subframes
-  0..subEnd, loop start drops skip x 128 samples, decoder state carries across the jump. Loop subframe end
-  is dword1 bits 12-13, not 14-16.
+  0..subEnd, loop start drops skip x 128 samples, decoder state carries across the jump. In these games the
+  loop subframe end was dword1 bits 12-13, not 14-16: read from the title's XAudio code and confirmed by
+  measuring the music's loop period. Upstream Xenia labels bits 12-13 `loop_subframe_start` and 14-16
+  `loop_subframe_end`, so check this against your own title.
 - **Check:** measure the music loop period (autocorrelation) against the loop fields.
 
 ### Frames split across buffers
@@ -317,7 +331,8 @@ Entries below that are this pattern: [MmQueryStatistics](#mmquerystatistics-stub
 - **Game:** SCDA
 - **Symptom:** black screen in some levels (bloom/glow path).
 - **Cause:** shaders use `tfetch3D` on textures that are 2D; the translator bound an empty 3D slot.
-- **Fix:** mark fetch constants that are 2D and sample the 2D binding for them.
+- **Fix:** mark fetch constants that are plain 2D textures and sample the 2D binding for them. `tfetch3D`
+  also reads stacked (array) textures: keep those on a binding that preserves the layer.
 
 ### Pixel shaders that write depth
 
