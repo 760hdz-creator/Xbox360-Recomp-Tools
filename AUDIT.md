@@ -22,6 +22,7 @@ runs of consecutive matching lines between the two trees.
 |-|-|-|
 | Exact normalized text, whole runtime vs whole UnleashedRecomp tree | 4 lines | 1 |
 | Identifier-insensitive (names replaced, keywords kept), `src/` vs `UnleashedRecomp/` | 6 lines | 0 |
+| Both checks on this repo's final `src/`, `include/`, `examples/`, `tests/` | 4 / 6 lines | 0 |
 | Same identifier-insensitive check on `gpu/xenos/` vs XenosRecomp (a known fork, as a control) | 6 lines | 13 |
 
 The control shows the check finds real copies. The one exact hit is a `byteSwap` template in `gpu/xenos/pch.h`

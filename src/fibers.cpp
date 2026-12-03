@@ -115,13 +115,11 @@ void XrSwitchToFiber(PPCContext& __restrict ctx, uint8_t* base)
     // Back on this fiber: its PPCContext (ctx) still holds its own registers.
 }
 
-extern "C" PPC_FUNC(__imp__sub_834E44A0);
-
 // DeleteFiber(r3 = fiber struct). The guest frees the struct and its stack, and the next CreateFiber can hand
 // out the same address. The host fiber keyed by that address must go too: otherwise the "new" fiber resumes the
 // old one, parked in its old start routine with its old registers (boot: the loader fiber that follows the
 // opening cinematic ran the previous task's loop forever, black "Loading data" screen).
-PPC_FUNC(sub_834E44A0)
+void XrDeleteFiber(PPCContext& __restrict ctx)
 {
     const uint32_t target = ctx.r3.u32;
     const bool self = target == CurrentGuestFiber(ctx);
@@ -144,5 +142,5 @@ PPC_FUNC(sub_834E44A0)
             delete f;
         }
     }
-    __imp__sub_834E44A0(ctx, base);   // self: the guest exits the thread, host fiber goes with it
+    // The game then runs its own DeleteFiber. On self, the guest exits the thread and the host fiber goes with it.
 }

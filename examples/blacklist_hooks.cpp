@@ -111,6 +111,14 @@ static std::string PromptScreenPath(const std::string& host)
 extern "C" PPC_FUNC(__imp__sub_834ED760);
 PPC_FUNC(sub_834ED760) { XrSwitchToFiber(ctx, base); }
 
+// XAPI DeleteFiber (TU3 image): the runtime forgets the host fiber first.
+extern "C" PPC_FUNC(__imp__sub_834E44A0);
+PPC_FUNC(sub_834E44A0)
+{
+    XrDeleteFiber(ctx);
+    __imp__sub_834E44A0(ctx, base);
+}
+
 // The caller of XAPI VirtualAlloc/VirtualFree (sub_834E3F00, frame 96): its caller's lr at r1+88.
 static uint32_t BlAllocTag(const PPCContext& ctx)
 {

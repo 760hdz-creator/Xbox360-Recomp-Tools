@@ -29,6 +29,7 @@ Only author of the runtime in all three repos: 8gram Labs.
 8. [ ] README, THIRD_PARTY_NOTICES, push to GitLab + forge + GitHub, homepage card, pitfalls cross-link
 
 ## Now
-Step 8. Build: build.bat <XenonRecomp dir>; tests: build\xr_tests.exe [name filter].
+Step 8. Proof rebuild: tools/port_blacklist.py on a fresh BL clone; recreate junction external -> BL external,
+build, then delete the junction LINK ONLY ((Get-Item ...).Delete(), never rm -rf through it). Build: build.bat <XenonRecomp dir>; tests: build\xr_tests.exe [name filter].
 Game wiring: XrConfig() fields/hooks, XrInitGuestMemory, XrInitDataImports(table), RuntimeLogOpen,
 XrSwitchToFiber (xr/fibers.h), g_contentDir/g_profileDir. Renderer keeps its own g_physicalViewsCommitted.
