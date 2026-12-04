@@ -417,6 +417,18 @@ Entries below that are this pattern: [MmQueryStatistics](#mmquerystatistics-stub
 - **Fix:** give the runtime an explicit override (`SCDA_SETTINGS=<file>`) and set it in every scripted run.
 - **Check:** log the option's value at startup in the test run.
 
+### Button prompt icons: find them by the hash of their DDS data
+- **Symptom:** the prompt swap (PlayStation/keyboard icons) never fires in a new game; its icon table holds the
+  previous game's hashes.
+- **Cause:** the table is per game. UI icons are often stored as plain PC-style DDS files inside the game's UI
+  package (Blacklist: zlib streams in `Default/dynamicflash.umd`), and the game tiles them at load.
+- **Fix:** inflate the package, scan for `DDS |` headers, hash each level 0 with the renderer's block hash
+  (untiled, endian-swapped = DDS order, so FNV over the DDS bytes matches), decode them into a contact sheet and
+  name the button icons by eye. Many games also ship the other platform's icons in the same package (Blacklist
+  has the PS3 set): map each Xbox icon to its twin and load those at run time from the player's files.
+- **Check:** `SCDA_TRACE_PROMPTS=1` logs each icon the renderer recognises; test runs need their own settings
+  file (`SCDA_SETTINGS`), because the settings path comes from the known folder, not the LOCALAPPDATA variable.
+
 ### Hooks copied from another game's runtime are silently dead
 - **Symptom:** a setting ported with a forked runtime (FOV slider) does nothing, with no error in the log.
 - **Cause:** the hook overrides `sub_<address>` and reads globals at fixed addresses from the first game. In the
