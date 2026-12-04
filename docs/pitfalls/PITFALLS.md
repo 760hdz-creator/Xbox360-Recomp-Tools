@@ -309,10 +309,15 @@ Entries below that are this pattern: [MmQueryStatistics](#mmquerystatistics-stub
 
 ### More than one render client
 
-- **Game:** SCC
+- **Game:** SCC, Blacklist 360 (also seen in Double Agent's log: two clients)
+- **Symptom:** Blacklist: no sound in Bink videos (the intro) and cutscenes, game sound fine. The first
+  engine (Bink's) starves once the second (the Dare sound engine) registers.
 - **Cause:** the title registers two XAudio render driver clients; keeping only the last one drops the
   other's audio.
-- **Fix:** pump every client and sum their frames.
+- **Fix:** give each client its own driver handle, pump every client each 256-sample tick and sum their
+  frames before output.
+- **Check:** `grep "\[audio\] client" game.log` shows more than one; dump the output (SCDA_DUMP_AUDIO) over
+  a video and measure the level.
 
 ---
 
