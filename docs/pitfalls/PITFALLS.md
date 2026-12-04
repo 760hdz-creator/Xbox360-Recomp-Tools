@@ -375,6 +375,25 @@ Entries below that are this pattern: [MmQueryStatistics](#mmquerystatistics-stub
   give the same executable as disc 1, so one lift may cover both (check the hash).
 - **Check:** load one map from each disc.
 
+### Each disc's xex pairs with only some title update files
+- **Symptom:** the patched image hash does not match even though the title update is right, or the install
+  works but `default.xexhdr` differs from the tested build.
+- **Cause:** a multi-disc title ships a different build of `default.xex` on each disc, and the title update
+  carries one delta per disc (`discNNN/default.xexp`). Not every TU file (each media ID) patches every disc's xex.
+  The header written next to the image comes from whichever disc built it.
+- **Fix:** try disc 1's xex with the disc001 patch first, then disc 2 with disc002, and accept only the image
+  with the expected hash. Keep the same disc order as the build the recompiler was made from.
+- **Check:** hash the image and compare `default.xexhdr` byte for byte with the reference install (Blacklist:
+  TU3 tu00000005/04 patch disc 1; all four TU3 files patch disc 2; the two headers differ by 311 bytes).
+
+### A native installer/launcher instead of HTML
+- **Symptom:** a launcher design arrives as an HTML page; WebView2 would add a runtime dependency and a
+  browser-shaped app.
+- **Fix:** Win32 borderless window (WS_POPUP|WS_THICKFRAME, WM_NCCALCSIZE returning 0, WM_NCHITTEST for edges
+  and the header) + D3D11 + Dear ImGui draws the same design in one exe; the game exe and tools go in as RCDATA.
+- **Check:** without screen capture, add an env test mode that renders hidden and saves its own back buffer
+  (Blacklist: `BL_LAUNCHER_SHOT`), at several window sizes, to catch overlaps.
+
 ### Content packages on the disc need the game's install step
 
 - **Game:** SCB (UE3)
