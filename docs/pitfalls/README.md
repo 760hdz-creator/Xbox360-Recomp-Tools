@@ -4,7 +4,8 @@ A catalog of Xbox 360 kernel, XAM, recompiler, audio and GPU behaviours that bro
 recompilation ports, and how each was fixed.
 
 Every entry comes from a bug hit while porting a shipped game with XenonRecomp / XenosRecomp style tools:
-Splinter Cell: Double Agent, Splinter Cell: Conviction and Splinter Cell: Blacklist. Each one lists the
+Splinter Cell: Double Agent, Splinter Cell: Conviction, Splinter Cell: Blacklist and Tekken Tag Tournament 2
+(including its Linux build). Each one lists the
 **symptom** you would see, the **cause**, the **fix** and a way to **check** it, so you can search for
 what your port is doing wrong.
 
@@ -38,6 +39,7 @@ code copied from a game.
 - [Project Blacklist 360](https://github.com/760hdz-creator/Project-Blacklist-360)
 - [SCDA360pcport](https://github.com/760hdz-creator/SCDA360pcport) (Splinter Cell: Double Agent)
 - [TCSCC-Recomp](https://github.com/760hdz-creator/TCSCC-Recomp) (Splinter Cell: Conviction)
+- [TTT2-Recomp](https://github.com/760hdz-creator/TTT2-Recomp) (Tekken Tag Tournament 2)
 - [XenonRecomp](https://github.com/hedge-dev/XenonRecomp) and [XenosRecomp](https://github.com/hedge-dev/XenosRecomp)
 - [Xenia](https://github.com/xenia-project/xenia), the reference for most kernel behaviour here
 

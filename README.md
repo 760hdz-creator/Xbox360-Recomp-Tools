@@ -7,8 +7,8 @@ is called *static recompilation*, and [XenonRecomp](https://github.com/hedge-dev
 games. Translating the code is only the start, though. The game still expects an Xbox around it: its disc, its
 memory, its controller, its sound chip and its graphics chip. Getting all of that right takes most of the work.
 
-We ran into the same problems again and again while porting three Splinter Cell games: Double Agent, Conviction and
-Blacklist. So we pulled the solutions out of those ports and put them here, so the next port doesn't have to start
+We ran into the same problems again and again while porting three Splinter Cell games (Double Agent, Conviction and
+Blacklist) and Tekken Tag Tournament 2. So we pulled the solutions out of those ports and put them here, so the next port doesn't have to start
 from zero.
 
 Everything here is free to use (MIT license). None of it contains game files: you bring your own copy of the game.

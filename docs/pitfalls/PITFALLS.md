@@ -4,7 +4,8 @@ Each entry is a kernel, XAM, recompiler, audio or GPU behaviour that broke a rea
 (XenonRecomp + XenosRecomp style), with how it showed up, why, the fix, and a way to check it.
 
 Games: **SCDA** = Splinter Cell: Double Agent, **SCC** = Splinter Cell: Conviction,
-**SCB** = Splinter Cell: Blacklist. Guest function addresses are left out on purpose: they only apply
+**SCB** = Splinter Cell: Blacklist, **TTT2** = Tekken Tag Tournament 2 (TTT2-Recomp, a fork of an existing
+XenonRecomp port). Guest function addresses are left out on purpose: they only apply
 to one executable.
 
 Contents
@@ -18,6 +19,7 @@ Contents
 - [Audio (XMA)](#audio-xma)
 - [GPU (Xenos)](#gpu-xenos)
 - [Discs](#discs)
+- [Linux and other non-Windows hosts](#linux-and-other-non-windows-hosts)
 
 ---
 
@@ -158,6 +160,30 @@ Entries below that are this pattern: [MmQueryStatistics](#mmquerystatistics-stub
   setting id: titles may leave the type byte 0.
 - **Check:** save, restart, load.
 
+### Some unset profile settings need the console's default, not "no value"
+
+- **Game:** TTT2
+- **Symptom:** controller vibration never happens, even after `XamInputSetState` is wired to the host pad.
+- **Cause:** the title reads `XPROFILE_OPTION_CONTROLLER_VIBRATION` (`0x10040003`) at sign-in and turns
+  rumble on only when the value is 3. Answering every setting as "no value" reads as 0: rumble off, so the
+  title never sends a motor request at all.
+- **Fix:** answer that setting with 3 (on) when the profile has no stored value; keep "no value" for the rest
+  (see the entry above). `XamInputSetState` also has to be real: store the request per user and apply it
+  from the pad thread (`XInputSetState`, or SDL rumble for other pads).
+- **Check:** log the first `XamInputSetState` calls in a match: the motor values must be non-zero.
+
+### NT status to Win32 error mapping must be a real table
+
+- **Game:** TTT2 (Linux and Android builds)
+- **Symptom:** "Load Error" on a good save; a movie that waits forever after its reader hit the end of the file.
+- **Cause:** the runtime called `ntdll!RtlNtStatusToDosError`. Without ntdll (Linux, Android) every status
+  became 317 (`ERROR_MR_MID_NOT_FOUND`). The title's `FindNextFile` wrapper needs 18 (`ERROR_NO_MORE_FILES`) at
+  the end of the save folder, else it marks the save broken; an end of file must be 38 (`ERROR_HANDLE_EOF`).
+- **Fix:** carry an NT status to Win32 error table in the runtime (at least `STATUS_NO_MORE_FILES` 0x80000006
+  -> 18, `STATUS_END_OF_FILE` 0xC0000011 -> 38, `STATUS_OBJECT_NAME_NOT_FOUND` 0xC0000034 -> 2,
+  `STATUS_OBJECT_PATH_NOT_FOUND` 0xC000003A -> 3). Do not depend on the host's ntdll for guest error codes.
+- **Check:** unit-test the table; load a save on a non-Windows build.
+
 ---
 
 ## XAM and Xbox LIVE
@@ -183,6 +209,19 @@ Entries below that are this pattern: [MmQueryStatistics](#mmquerystatistics-stub
   `0x7001B` (get playback controller) has the same problem.
 - **Fix:** write state idle for `0x70009`; answer "title owns playback" for `0x7001B`.
 - **Check:** music still playing two minutes in.
+
+### XamShowKeyboardUI stub: no text ever comes back
+
+- **Game:** TTT2
+- **Symptom:** a feature that asks for text with the virtual keyboard (lobby chat) never sends anything; after
+  a real keyboard is added, backing out sends the last message again.
+- **Cause:** the generated stub returned at once with no text. The title reopens the keyboard after each
+  message and sends whatever the buffer holds when it closes.
+- **Fix:** copy the title, description and default text, mark the `XOVERLAPPED` pending, show a dialog, then
+  write the text into the guest buffer (bounded by its size) and complete with `ERROR_SUCCESS`. On cancel
+  complete with `ERROR_CANCELLED` (extended error `HRESULT_FROM_WIN32`). Xenia leaves the buffer alone on
+  cancel; TTT2 needed it emptied. Synchronous callers get the default text.
+- **Check:** send, cancel, and an over-long text: the buffer must never overflow and a cancel must not resend.
 
 ### XamUserGetSigninInfo / XamUserGetName left unwritten
 
@@ -366,6 +405,47 @@ Entries below that are this pattern: [MmQueryStatistics](#mmquerystatistics-stub
 - **Check:** trace the ramp writes (`DC_LUT` index 0x1922 and entry 0x1925); with an sRGB display they
   should be close to identity.
 
+### GPU-only resolves read by the CPU through the physical view
+
+- **Game:** TTT2
+- **Symptom:** a picture the title builds on the CPU from a render result is black (TTT2: the custom
+  character card, a DXT1 thumbnail compressed from a 128x304 resolve).
+- **Cause:** a host GPU backend keeps resolves on the GPU and writes them back to guest memory only when the CPU
+  reads them through the cached `0xC0000000` view. This read went through the uncached `0xA0000000` view, which
+  was never written: every byte was zero.
+- **Fix:** mark a GPU-only resolve's A-view pages `PAGE_GUARD`. The first CPU touch faults; the handler writes
+  the resolve back and the access retries, so only resolves the CPU really reads are copied. Guard only pages
+  not already flagged (a per-frame resolve the CPU never reads then costs nothing). `ReadFile` and
+  `ReadProcessMemory` into guest memory fail on a guard page instead of faulting: make that range coherent
+  first. Freeing physical memory drops its guards. Keep the handler's re-arm state per thread as a stack,
+  since a writeback inside the handler can fault again.
+- **Check:** trace every resolve and writeback with its cause; the thumbnail's bytes must not be all zero.
+
+### Windows write watch calls a page written on its first read
+
+- **Game:** TTT2
+- **Symptom:** the guard fix above fires, but the writeback is skipped as "the CPU wrote this since the
+  resolve", and the result stays black.
+- **Cause:** `MEM_WRITE_WATCH` reports a never-touched page as written on its first access of any kind, a read
+  included (checked with a standalone program: a first read of a fresh page reports it written, a second does
+  not). GPU-only resolve pages are never touched by the CPU, so the first read marks them written.
+- **Fix:** trust the guard fault over write watch. Every CPU write to a guarded page faults first, and the
+  OS's own writes fail on a guard page, so a writeback started by a guard fault ignores write watch.
+- **Check:** with a resolve trace on, a skipped writeback should list the pages "written" after the resolve;
+  if the only one is the faulting page, this is it.
+
+### Intel GPUs drop draws below the render target's height
+
+- **Game:** TTT2
+- **Symptom:** on Intel integrated graphics (HD/UHD 620/630, Ice Lake UHD) the bottom part of the screen is
+  missing or corrupt; AMD and NVIDIA are fine.
+- **Cause:** the draw viewport is the Xenos surface height (2048 rows) while the host render targets hold only
+  the rows in use (768 in a fight). Intel drivers drop or corrupt everything below 768/2048 = 37.5% of the
+  viewport.
+- **Fix:** on Intel GPUs size render targets to the whole viewport (or clamp the viewport to the target).
+  Keep a switch to force it on or off for other GPUs.
+- **Check:** test on one Intel iGPU before release.
+
 ---
 
 ## Discs
@@ -453,3 +533,53 @@ Entries below that are this pattern: [MmQueryStatistics](#mmquerystatistics-stub
 - **Fix:** cap distinct guest frames (partials of one frame are adjacent in the queue), not queue entries.
 - **Check:** log totals of partials and drops next to each `[frame]` line; drops should stay 0 when the renderer
   keeps up (Blacklist prologue at 60: 15000 drops -> 0).
+
+---
+
+## Linux and other non-Windows hosts
+
+Most recomp runtimes start on Windows and reach Linux through a Win32 layer (DXVK Native and a shim). These broke
+TTT2's Linux build after the Windows build was working.
+
+### Guest 32-bit lock words declared as `long`
+
+- **Game:** TTT2
+- **Symptom:** the game hangs on its first frame on Linux, in the GPU interrupt path.
+- **Cause:** 32-bit guest lock words were `volatile long`. `long` is 32 bits on Windows and 64 bits on Linux, so
+  each access read and wrote 8 bytes of guest memory instead of 4.
+- **Fix:** use `int32_t` (or a `LONG` that is 32 bits on both) for every word that lives in guest memory.
+- **Check:** `static_assert(sizeof(x) == 4)` on each guest lock word type.
+
+### Generated code needs clang-cl's defaults on other compilers
+
+- **Game:** TTT2
+- **Symptom:** the Linux build of the same generated sources is not the same code as the Windows build; bugs
+  that show up on one platform only.
+- **Cause:** clang-cl compiles with `-fno-strict-aliasing` and `-fms-volatile` by default; plain clang on Linux
+  does not. Generated PPC code reads the same memory through different types and uses `volatile` for guest
+  memory ordering, so both flags change what it does.
+- **Fix:** build the generated code with `-fno-strict-aliasing -fms-volatile` on every non-MSVC target.
+- **Check:** compare the compile flags of the generated-code targets on each platform.
+
+### Write watch emulated with mprotect
+
+- **Game:** TTT2
+- **Symptom:** missed GPU texture updates, a fault loop, or `EFAULT` from file reads on Linux.
+- **Cause:** write watch is done by keeping pages read-only and recording the first write from `SIGSEGV`.
+  - Clearing the written bit before re-protecting a page lets a write in between pass unrecorded.
+  - `mprotect` can fail once the process runs out of mappings (`vm.max_map_count`); retrying loops on the same
+    fault.
+  - `read(2)` straight into a protected guest page fails with `EFAULT` instead of faulting.
+- **Fix:** re-protect, then clear the bit, both under the lock. On an `mprotect` failure, turn write watch off
+  and make `GetWriteWatch` fail (callers take that as "all written"). Read files into a host buffer and copy.
+- **Check:** a stress test with several threads writing while another resets the watch.
+
+### Standard handles sign-extended in the Win32 shim
+
+- **Game:** TTT2
+- **Symptom:** a start without arguments crashes on Linux when something writes to standard error.
+- **Cause:** `GetStdHandle` sign-extends `(DWORD)-12` to a 64-bit `HANDLE`, while `GetFileType` / `WriteFile`
+  in the shim compared against the zero-extended value, so standard error was taken for a file object.
+- **Fix:** treat pseudo-handles as their own kind, never as objects; take a standard handle's path from
+  `/proc/self/fd`.
+- **Check:** start the game with no arguments and with standard error closed.
