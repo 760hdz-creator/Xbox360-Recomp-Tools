@@ -106,3 +106,14 @@ These tools started out as five separate repositories (Xbox360-Recomp-Runtime, -
 ## License
 
 MIT, see [LICENSE](LICENSE). Third-party notices for the runtime: [runtime/THIRD_PARTY_NOTICES.md](runtime/THIRD_PARTY_NOTICES.md).
+
+## Legal
+
+This is an unofficial project. It isn't made, approved or supported by Microsoft. Xbox and Xbox 360 are trademarks
+of Microsoft. Game names mentioned here belong to their respective owners.
+
+- **No game files are included.** These tools contain no game code, data, keys or Microsoft SDK files.
+- **Use them with games you own.** They are made for porting and studying your own copies. Please don't ask for or
+  share game files, disc images or keys here. Those issues will be closed.
+- **Rights holders:** if you have a concern, please open an issue or contact the maintainer, and it will be handled
+  quickly.
